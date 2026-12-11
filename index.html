@@ -158,6 +158,13 @@ input,select{font:inherit;color:inherit}
 .fx .txi{border:0;flex:1;min-width:0}
 .fx.off .txi{opacity:.5}
 /* full-screen page */
+.ptop-act{font-size:28px;line-height:1;padding:0 6px;color:var(--text)}
+.frow{display:flex;align-items:center;gap:12px;background:var(--card);padding:10px 16px;border-bottom:1px solid var(--line)}
+.frow>label{width:104px;flex:none;color:var(--muted);font-size:15px;line-height:1.25}
+.frow .fv{flex:1;min-width:0;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.frow .fv .pill{flex:1;min-width:0}.frow .fv .u{color:var(--muted);text-decoration:underline}
+.fxdel{display:block;margin:6px 20px 0 auto;padding:8px 6px;color:var(--danger);font-size:17px;font-weight:600}
+.fxr .s{white-space:normal;line-height:1.3}.fxr .t{font-weight:500}.fxr .a{font-size:15px;font-weight:600}.fxr .a.out{color:var(--out)}.fxr .a.in{color:var(--in)}
 .page{position:fixed;inset:0;z-index:15;background:var(--bg);overflow-y:auto;-webkit-overflow-scrolling:touch}
 .page .inner{max-width:560px;margin:0 auto;min-height:100%;padding-bottom:calc(24px + env(safe-area-inset-bottom))}
 .ptop{position:sticky;top:0;z-index:2;background:var(--card);display:flex;align-items:center;gap:12px;padding:calc(14px + env(safe-area-inset-top)) 16px 14px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
@@ -248,6 +255,7 @@ function normalize(){
   if(!state.cats||!Array.isArray(state.cats.out)||!Array.isArray(state.cats.in))state.cats=mkCats();
   state.opening=Number(state.opening)||0;
   if(!Array.isArray(state.fixed))state.fixed=[];
+  for(const f of state.fixed){f.end=/^\d{4}-\d{2}-\d{2}$/.test(f.end||"")?f.end:"";f.off=[1,2].includes(+f.off)?+f.off:0}
   if(!Array.isArray(state.members)||!state.members.length)state.members=["Chung"];
   if(!state.budgets||typeof state.budgets!=="object")state.budgets={};
   if(!THEMES[state.theme])state.theme=0;
@@ -312,18 +320,26 @@ function catItems(list,type){
   return arr}
 
 /* ============ khoản cố định / định kỳ ============ */
+// ngày ghi của khoản định kỳ trong tháng m (đã áp dụng "vào thứ bảy/chủ nhật": 1 = lùi về thứ sáu, 2 = dời sang thứ hai)
+function occDate(f,m){
+  const[y,mo]=m.split("-").map(Number),d=new Date(y,mo-1,Math.min(+f.day||1,daysIn(y,mo))),w=d.getDay();
+  if((+f.off===1||+f.off===2)&&(w===6||w===0))d.setDate(d.getDate()+(+f.off===1?(w===6?-1:-2):(w===6?2:1)));
+  return ymd(d)}
+const fxBase=(f,m)=>{const[y,mo]=m.split("-").map(Number);return `${m}-${pad(Math.min(+f.day||1,daysIn(y,mo)))}`};
+// Có ngày kết thúc: ghi sẵn tất cả các tháng tới ngày đó (cả tương lai, như app Kakeibo). Không có ngày kết thúc: ghi dần tới hôm nay.
 function applyFixed(){
-  const td=today(),cm=td.slice(0,7);let n=0;
+  const td=today(),cm=td.slice(0,7);let n=0,nid=0;
   for(const f of state.fixed){
     if(!f.active)continue;
-    f.gen=f.gen||[];
-    for(let m=f.from;m<=cm;m=shiftMonth(m,1)){
-      if(f.gen.includes(m))continue;
-      const[y,mo]=m.split("-").map(Number);
+    f.gen=f.gen||[];const seen=new Set(f.gen),last=f.end?f.end.slice(0,7):cm;
+    for(let m=f.from;m<=last;m=shiftMonth(m,1)){
+      if(seen.has(m))continue;
+      const mo=+m.slice(5,7);
       if(f.freq==="year"&&mo!==+f.month)continue;
-      const date=`${m}-${pad(Math.min(+f.day||1,daysIn(y,mo)))}`;
-      if(date>td)continue;
-      state.tx.push({id:Date.now()+n,type:f.type,amount:f.amount,date,cat:f.cat,who:f.who||"",note:f.note||"",fixed:f.id});
+      const base=fxBase(f,m);
+      if(f.end?base>f.end:base>td)continue;
+      if(!nid)nid=state.tx.reduce((a,t)=>Math.max(a,+t.id||0),Date.now())+1;
+      state.tx.push({id:nid++,type:f.type,amount:f.amount,date:occDate(f,m),cat:f.cat,who:f.who||"",note:f.note||"",fixed:f.id});
       f.gen.push(m);n++}}
   if(n)save();
   return n}
@@ -501,7 +517,8 @@ function renderMore(){
 /* ============ trang toàn màn hình ============ */
 const PAGES={
   settings:{title:"Cài đặt cơ bản",body:settingsBody},
-  fixed:{title:"Khoản cố định & định kỳ",body:fixedBody},
+  fixed:{title:"Chi phí cố định và thu nhập định kỳ",body:fixedBody,top:()=>`<button class="ptop-act" data-act="fixed-add" aria-label="Thêm">＋</button>`},
+  fixedform:{title:()=>ui.fxEx?"Sửa chi phí cố định":"Thêm chi phí cố định",body:fixedFormBody},
   ry:{title:"Báo cáo trong năm",body:ryBody},
   rycat:{title:"Báo cáo danh mục trong năm",body:rycatBody},
   rall:{title:"Báo cáo toàn kỳ",body:rallBody},
@@ -515,7 +532,8 @@ function renderPage(){
   if(!id){el.hidden=true;el.innerHTML="";return}
   const keep=el.scrollTop;
   el.hidden=false;
-  el.innerHTML=`<div class="inner"><div class="ptop"><button class="back" data-act="page-back" aria-label="Quay lại">←</button><h1>${PAGES[id].title}</h1></div>${PAGES[id].body()}</div>`;
+  const P=PAGES[id];
+  el.innerHTML=`<div class="inner"><div class="ptop"><button class="back" data-act="page-back" aria-label="Quay lại">←</button><h1>${typeof P.title==="function"?P.title():P.title}</h1>${P.top?P.top():""}</div>${P.body()}</div>`;
   el.scrollTop=keep}
 
 function settingsBody(){const s=state.set;
@@ -537,16 +555,64 @@ function settingsBody(){const s=state.set;
   ${R("📍","Loại nhập mặc định",optLabel("defType"),"set-opt","defType")}
   <div class="foot-note">Nhập liên tục: sau khi nhập xong, app giữ nguyên màn hình và đặt con trỏ vào ô số tiền để nhập tiếp. Tắt đi, app sẽ chuyển sang tab Lịch.</div>`}
 
+// danh sách: nhóm đang chạy (không kết thúc, rồi kết thúc muộn nhất trước) → khoảng cách → nhóm đã kết thúc (mới kết thúc trước)
 function fixedBody(){
-  const rows=state.fixed.map(f=>{const c=cat(f.cat);
-    const when=f.freq==="year"?`Ngày ${f.day}/${f.month} hàng năm`:`Ngày ${f.day} hàng tháng`;
-    return `<div class="fx ${f.active?"":"off"}"><button class="txi" data-act="fixed-edit" data-v="${f.id}"><span class="e">${c.e}</span>
-      <span class="mid"><div class="t">${esc(c.n)}</div><div class="s">${when}${f.note?" · "+esc(f.note):""}${f.who?" · "+esc(f.who):""}${f.active?"":" · Tạm dừng"}</div></span>
-      <span class="a ${f.type}">${f.type==="out"?"-":"+"}${money(f.amount)}</span></button>
-      <button class="sw ${f.active?"on":""}" data-act="fixed-toggle" data-v="${f.id}" role="switch" aria-checked="${f.active}" aria-label="Bật hoặc tắt"></button></div>`}).join("");
-  return `<div class="foot-note" style="text-align:left;padding:14px 20px">Khoản cố định (tiền nhà, điện, học phí…) và thu nhập định kỳ (lương…) sẽ <b>tự được ghi vào sổ</b> đúng ngày hàng tháng hoặc hàng năm, bạn không cần nhập tay.</div>
-  ${rows||`<div class="empty">Chưa có khoản nào</div>`}
-  <button class="submit" data-act="fixed-add">＋ Thêm khoản mới</button>`}
+  const td=today(),row=f=>{const c=cat(f.cat);
+    return `<button class="txi fxr" data-act="fixed-edit" data-v="${f.id}"><span class="e">${c.e}</span>
+      <span class="mid"><div class="t">${esc(f.note||c.n)}</div><div class="s">${esc(c.n)} / ${f.freq==="year"?"Hàng năm":"Hàng tháng"}${f.who?" · "+esc(f.who):""}</div></span>
+      <span class="a ${f.type}">${money(f.amount)}</span></button>`};
+  const live=state.fixed.filter(f=>!f.end||f.end>=td).sort((a,b)=>(a.end?1:0)-(b.end?1:0)||(a.end&&b.end?(a.end<b.end?1:-1):0)||(a.from<b.from?-1:a.from>b.from?1:0));
+  const done=state.fixed.filter(f=>f.end&&f.end<td).sort((a,b)=>a.end<b.end?1:a.end>b.end?-1:0);
+  return `<div class="menu-gap"></div>${live.map(row).join("")}${live.length&&done.length?`<div class="menu-gap"></div>`:""}${done.map(row).join("")}
+  ${state.fixed.length?"":`<div class="empty">Chưa có khoản nào. Bấm ＋ ở góc trên để thêm.</div>`}
+  <div class="foot-note" style="text-align:left;padding:14px 20px">Mỗi khoản tự được ghi vào sổ đúng ngày. Có ngày kết thúc thì các tháng đến ngày đó được ghi sẵn vào lịch; không có thì ghi dần mỗi tháng.</div>`}
+
+// trang thêm / sửa chi phí cố định (giống app mẫu); bản nháp nằm trong ui.fxd
+function fixedFormBody(){
+  const d=ui.fxd,ex=ui.fxEx;
+  const sel=(k,opts,cur)=>`<select class="pill" data-fxf="${k}">${opts.map(([v,t])=>`<option value="${v}" ${String(v)===String(cur)?"selected":""}>${t}</option>`).join("")}</select>`;
+  const R=(l,inner)=>`<div class="frow"><label>${l}</label><div class="fv">${inner}</div></div>`;
+  return `${typeTabs("fx-type",d.type)}
+  <div class="menu-gap" style="height:8px"></div>
+  ${R("Tiêu đề",`<input class="pill" data-fxf="note" maxlength="60" placeholder="vd: Tiền thuê nhà" value="${esc(d.note)}">`)}
+  ${R("Số tiền",`<input class="pill" data-fxf="amount" inputmode="numeric" placeholder="0" value="${d.amount?d.amount.toLocaleString("vi-VN"):""}"><span class="u">₫</span>`)}
+  ${R("Danh mục",sel("cat",state.cats[d.type].map(c=>[c.id,`${c.e} ${esc(c.n)}`]),d.cat))}
+  <div class="menu-gap" style="height:12px"></div>
+  ${R("Lặp lại",sel("freq",[["month","Hàng tháng"],["year","Hàng năm"]],d.freq))}
+  ${R("Bắt đầu",`<input class="pill" type="date" data-fxf="start" value="${d.start}">`)}
+  ${R("Kết thúc",sel("endmode",[["none","Không"],["date","Chọn ngày…"]],d.endmode)+(d.endmode==="date"?`<input class="pill" type="date" data-fxf="end" value="${d.end}" style="flex:1 1 100%">`:""))}
+  ${R("Vào thứ bảy và chủ nhật",sel("off",[[0,"Không làm gì"],[1,"Lùi về thứ sáu"],[2,"Dời sang thứ hai"]],d.off))}
+  ${state.members.length>1?R("Người",`<div class="chips">${state.members.map(m=>`<button class="chip ${d.who===m?"on":""}" data-act="fx-who" data-v="${esc(m)}">${esc(m)}</button>`).join("")}</div>`):""}
+  <div class="foot-note" style="text-align:left">Nếu <b>không có ngày kết thúc</b>, khoản sẽ được ghi dần theo từng tháng đến hôm nay (chưa hiện trên lịch của tháng sau). Nếu <b>có ngày kết thúc</b>, tất cả các tháng đến ngày đó được ghi sẵn vào lịch. Tháng ít ngày hơn sẽ ghi vào ngày cuối tháng. Khi sửa, các khoản từ hôm nay trở đi được ghi lại theo nội dung mới, các khoản đã qua giữ nguyên.</div>
+  ${ex?`<button class="fxdel" data-act="fx-del">Xóa</button>`:""}
+  <button class="submit" data-act="fx-save">Lưu</button>`}
+function fixedForm(id){
+  const ex=id?state.fixed.find(f=>f.id===id):null,td=today();
+  const base=ex||{id:newId(),type:"out",cat:null,amount:0,note:"",who:state.members[0],freq:"month",from:td.slice(0,7),day:+td.slice(8),end:"",off:0};
+  const d={id:base.id,type:base.type,cat:base.cat,amount:base.amount,note:base.note||"",who:base.who||state.members[0],freq:base.freq,
+    start:fxBase(base,base.from),endmode:base.end?"date":"none",end:base.end||fxBase(base,base.from),off:+base.off||0};
+  if(!state.cats[d.type].some(c=>c.id===d.cat))d.cat=state.cats[d.type][0].id;
+  ui.fxd=d;ui.fxEx=ex?ex.id:null;openPage("fixedform")}
+function fixedSave(){
+  const d=ui.fxd,td=today();
+  if(!d.amount){toast("Hãy nhập số tiền");return}
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(d.start)){toast("Hãy chọn ngày bắt đầu");return}
+  let end="";if(d.endmode==="date"){if(!/^\d{4}-\d{2}-\d{2}$/.test(d.end)){toast("Hãy chọn ngày kết thúc");return}
+    if(d.end<d.start){toast("Ngày kết thúc phải sau ngày bắt đầu");return}end=d.end}
+  const f={id:d.id,type:d.type,cat:d.cat,amount:d.amount,who:d.who,note:d.note.trim(),freq:d.freq,day:+d.start.slice(8),month:+d.start.slice(5,7),active:true,from:d.start.slice(0,7),end,off:+d.off,gen:[]};
+  const old=ui.fxEx?state.fixed.find(x=>x.id===ui.fxEx):null;
+  if(old){   // giữ các khoản đã qua, ghi lại từ hôm nay trở đi theo nội dung mới
+    f.gen=(old.gen||[]).filter(m=>occDate(old,m)<td);
+    state.tx=state.tx.filter(t=>!(t.fixed===old.id&&t.date>=td));
+    Object.assign(old,f)}
+  else state.fixed.push(f);
+  const n=applyFixed();save();closePage();render();toast(n?`Đã lưu · ghi ${n} khoản vào sổ`:"Đã lưu")}
+function fixedDelete(){
+  const old=state.fixed.find(x=>x.id===ui.fxEx);if(!old)return;
+  const td=today(),nf=state.tx.filter(t=>t.fixed===old.id&&t.date>td).length;
+  confirmSheet("Xóa khoản này?",`<p>Xóa <b>${esc(old.note||cat(old.cat).n)}</b>.${nf?` ${nf} khoản dự kiến trong tương lai cũng bị xóa.`:""} Các khoản đã ghi từ trước đến nay vẫn giữ nguyên.</p>`,"Xóa",()=>{
+    state.fixed=state.fixed.filter(x=>x.id!==old.id);state.tx=state.tx.filter(t=>!(t.fixed===old.id&&t.date>td));
+    save();ui.stack=ui.stack.filter(p=>p!=="fixedform");renderPage();render();toast("Đã xóa")},true)}
 
 function ryBody(){
   const y=ui.year,st=yearStats(y),{i,o}=st.sum,open=balBefore(`${y}-01-01`);
@@ -670,40 +736,6 @@ function openingSheet(){
     bg.querySelector("[data-s=ok]").onclick=()=>{state.opening=(neg?-1:1)*num(inp.value);save();closeSheet();render();toast("Đã lưu số dư ban đầu")}};
   sheet("Số dư ban đầu","",draw)}
 
-function fixedSheet(id){
-  const ex=id?state.fixed.find(f=>f.id===id):null,td=today();
-  const d=ex?{...ex}:{id:newId(),type:"out",cat:null,amount:0,day:+td.slice(8),freq:"month",month:+td.slice(5,7),note:"",who:state.members[0],active:true,from:td.slice(0,7),gen:[]};
-  if(!state.cats[d.type].some(c=>c.id===d.cat))d.cat=state.cats[d.type][0].id;
-  const sync=bg=>{const g=s=>bg.querySelector(s);d.cat=g("#x-cat").value;d.amount=num(g("#x-amt").value);d.day=+g("#x-day").value;
-    if(g("#x-mon"))d.month=+g("#x-mon").value;d.note=g("#x-note").value.trim();if(g("#x-from")&&g("#x-from").value)d.from=g("#x-from").value};
-  const draw=bg=>{
-    bg.querySelector(".body").innerHTML=`
-    <div class="chips"><button class="chip ${d.type==="out"?"on":""}" data-ft="out">Chi phí</button><button class="chip ${d.type==="in"?"on":""}" data-ft="in">Thu nhập</button></div>
-    <label class="fl" for="x-cat">Danh mục</label><select class="pill" id="x-cat">${state.cats[d.type].map(c=>`<option value="${c.id}" ${c.id===d.cat?"selected":""}>${c.e} ${esc(c.n)}</option>`).join("")}</select>
-    <label class="fl" for="x-amt">Số tiền (₫)</label><input class="pill big" id="x-amt" inputmode="numeric" placeholder="0">
-    <label class="fl">Lặp lại</label><div class="chips"><button class="chip ${d.freq==="month"?"on":""}" data-ff="month">Hàng tháng</button><button class="chip ${d.freq==="year"?"on":""}" data-ff="year">Hàng năm</button></div>
-    <div class="pair"><div style="flex:1"><label class="fl" for="x-day">Ngày</label><select class="pill" id="x-day">${[...Array(31)].map((_,k)=>`<option value="${k+1}" ${k+1===+d.day?"selected":""}>Ngày ${k+1}</option>`).join("")}</select></div>
-      ${d.freq==="year"?`<div style="flex:1"><label class="fl" for="x-mon">Tháng</label><select class="pill" id="x-mon">${[...Array(12)].map((_,k)=>`<option value="${k+1}" ${k+1===+d.month?"selected":""}>Tháng ${k+1}</option>`).join("")}</select></div>`:""}</div>
-    <p class="sub" style="margin:6px 0 0">Tháng ít ngày hơn sẽ ghi vào ngày cuối tháng.</p>
-    <label class="fl" for="x-note">Ghi chú</label><input class="pill" id="x-note" placeholder="vd: Tiền thuê nhà" maxlength="60">
-    ${state.members.length>1?`<label class="fl">Người</label><div class="chips">${state.members.map(m=>`<button class="chip ${d.who===m?"on":""}" data-fw="${esc(m)}">${esc(m)}</button>`).join("")}</div>`:""}
-    ${ex?"":`<label class="fl" for="x-from">Bắt đầu từ tháng</label><input class="pill" type="month" id="x-from"><p class="sub" style="margin:6px 0 0">Nếu ngày đã qua trong tháng bắt đầu, khoản sẽ được ghi ngay vào sổ.</p>`}
-    <div class="row2">${ex?`<button class="dng" data-s="del">Xóa</button>`:""}<button data-s="close">Hủy</button><button class="pri" data-s="ok">Lưu</button></div>`;
-    bg.querySelector("#x-amt").value=d.amount?d.amount.toLocaleString("vi-VN"):"";bg.querySelector("#x-note").value=d.note;
-    const fr=bg.querySelector("#x-from");if(fr)fr.value=d.from;
-    bg.querySelector("#x-amt").addEventListener("input",e=>{const v=num(e.target.value);e.target.value=v?v.toLocaleString("vi-VN"):""});
-    bg.querySelectorAll("[data-ft]").forEach(b=>b.onclick=()=>{sync(bg);d.type=b.dataset.ft;d.cat=state.cats[d.type][0].id;draw(bg)});
-    bg.querySelectorAll("[data-ff]").forEach(b=>b.onclick=()=>{sync(bg);d.freq=b.dataset.ff;draw(bg)});
-    bg.querySelectorAll("[data-fw]").forEach(b=>b.onclick=()=>{sync(bg);d.who=b.dataset.fw;draw(bg)});
-    bg.querySelector("[data-s=close]").onclick=closeSheet;
-    const del=bg.querySelector("[data-s=del]");
-    if(del)del.onclick=()=>{if(!del.dataset.ok){del.dataset.ok=1;del.textContent="Chắc chắn xóa?";return}
-      state.fixed=state.fixed.filter(f=>f.id!==ex.id);save();closeSheet();render();toast("Đã xóa (các khoản đã ghi vẫn giữ nguyên)")};
-    bg.querySelector("[data-s=ok]").onclick=()=>{sync(bg);if(!d.amount){toast("Hãy nhập số tiền");return}
-      if(ex)Object.assign(ex,d);else state.fixed.push(d);
-      const n=applyFixed();save();closeSheet();render();toast(n?`Đã lưu · ghi ${n} khoản vào sổ`:"Đã lưu")}};
-  sheet(ex?"Sửa khoản định kỳ":"Thêm khoản định kỳ","",draw)}
-
 function exportSheet(){
   const y=ui.month.slice(0,4),mm=ui.month.slice(5);
   const opt=(k,t,n)=>`<button class="mrow" data-x="${k}"><span class="n">${t}</span><span class="r">${n} giao dịch</span></button>`;
@@ -732,7 +764,7 @@ function backupCsv(){
   for(const ty of["out","in"])for(const c of state.cats[ty])rows.push(["Danh mục","",ty==="in"?"Thu":"Chi",c.n,"","","",JSON.stringify({id:c.id,e:c.e})]);
   for(const m of state.members)rows.push(["Thành viên","","","","",m,"",""]);
   for(const[k,v]of Object.entries(state.budgets))rows.push(["Ngân sách","","Chi",k==="__total"?"Tổng":cat(k).n,v,"","",""]);
-  for(const f of state.fixed)rows.push(["Cố định","",f.type==="in"?"Thu":"Chi",cat(f.cat).n,f.amount,f.who||"",f.note||"",JSON.stringify({id:f.id,freq:f.freq,day:f.day,month:f.month,active:f.active,from:f.from,gen:f.gen||[]})]);
+  for(const f of state.fixed)rows.push(["Cố định","",f.type==="in"?"Thu":"Chi",cat(f.cat).n,f.amount,f.who||"",f.note||"",JSON.stringify({id:f.id,freq:f.freq,day:f.day,month:f.month,active:f.active,from:f.from,end:f.end||"",off:f.off||0,gen:f.gen||[]})]);
   for(const t of sortedTx(state.tx))rows.push(["Giao dịch",t.date,t.type==="in"?"Thu":"Chi",cat(t.cat).n,t.amount,t.who||"",t.note||"",t.fixed||""]);
   return toCsv(rows)}
 // Xuất đúng định dạng file sao lưu của app Kakeibo (xuống dòng LF, không BOM, chữ trong ngoặc kép, các phần cách nhau 1 dòng trống)
@@ -760,18 +792,20 @@ function kakeiboCsv(){
   const fxRows=[],fxMap={};let maxFx=0;
   const fxHeader=kk.fixed?kk.fixed.header:["id","startDate","endDate","title","amount","categoryId","frequency","type","createdAt","updatedAt","lastInsertedToDailyData","dayOffOption","accountingId"];
   for(const r of (kk.fixed?kk.fixed.rows:[]))maxFx=Math.max(maxFx,+r[0]||0);
+  const sd=f=>slash(fxBase(f,f.from));                      // ngày bắt đầu
+  const fill=(row,f,key)=>{row[1]=sd(f);row[2]=f.end?slash(f.end):(f.active===false&&lastOf[key]?slash(lastOf[key]):"0");   // tạm dừng → coi như đã kết thúc
+    row[3]=f.note||cat(f.cat).n;row[4]=f.amount;row[5]=addCat(f.type,cat(f.cat).n);row[7]=f.type==="in"?1:0;row[11]=f.off||0;
+    if(lastOf[key])row[10]=slash(lastOf[key]);return row};
   for(const r of (kk.fixed?kk.fixed.rows:[])){
-    const key="kk"+r[0],mine=state.fixed.find(f=>f.id===key);
-    if(r[2]==="0"&&!mine)continue;                       // khoản đang chạy đã bị xóa trong app → không xuất
-    const row=r.slice();
-    if(mine){row[3]=mine.note||cat(mine.cat).n;row[4]=mine.amount;row[5]=addCat(mine.type,cat(mine.cat).n);row[7]=mine.type==="in"?1:0;
-      if(lastOf[key])row[10]=slash(lastOf[key]);
-      if(!mine.active&&lastOf[key])row[2]=slash(lastOf[key])}   // tạm dừng → coi như đã kết thúc
-    fxRows.push(row);fxMap[key]=+r[0]}
-  for(const f of state.fixed){                            // khoản định kỳ hàng tháng tạo trong app (hàng năm: Kakeibo không có mã tương ứng nên bỏ qua)
+    const key="kk"+r[0],mine=state.fixed.find(f=>f.id===key),monthly=r[6]==="6";
+    if(!mine){
+      if(monthly&&(kk.v===2||r[2]==="0"))continue;        // đã xóa trong app (file cũ: chỉ khoản đang chạy mới được nhập vào app)
+      fxRows.push(r.slice());fxMap[key]=+r[0];continue}   // khoản đã kết thúc ở bản cũ / tần suất lạ: giữ nguyên
+    fxRows.push(fill(r.slice(),mine,key));fxMap[key]=+r[0]}
+  for(const f of state.fixed){                            // khoản hàng tháng tạo trong app (hàng năm: Kakeibo không có mã tương ứng nên bỏ qua)
     if(/^kk\d+$/.test(f.id)||f.freq!=="month")continue;
-    const id=++maxFx,start=slash(`${f.from}-${pad(f.day)}`),last=lastOf[f.id]?slash(lastOf[f.id]):start;
-    fxRows.push([id,start,f.active?"0":last,f.note||cat(f.cat).n,f.amount,addCat(f.type,cat(f.cat).n),6,f.type==="in"?1:0,nowIso,nowIso,last,0,accId]);fxMap[f.id]=id}
+    const id=++maxFx,last=lastOf[f.id]?slash(lastOf[f.id]):sd(f);
+    fxRows.push(fill([id,"","",  "","",0,6,0,nowIso,nowIso,last,0,accId],f,f.id));fxMap[f.id]=id}
   const catIds=new Set(catRows.map(r=>r[0]));
   const fxOk=fxRows.filter(r=>catIds.has(+r[5]));         // bỏ khoản trỏ tới danh mục đã xóa
   const fxIds=new Set(fxOk.map(r=>+r[0]));
@@ -892,16 +926,17 @@ function importKakeibo(text){
     if(left>0){have.set(key,left-1);dup++;continue}
     items.push({date,type,amount,name,note,fid});
     type==="in"?nIn++:nOut++;const y=+date.slice(0,4);minY=Math.min(minY,y);maxY=Math.max(maxY,y)}
-  // khoản định kỳ còn hiệu lực (không có ngày kết thúc); các khoản đã kết thúc hoặc trả góp đã có sẵn trong giao dịch
-  const fixed=[];
+  // toàn bộ khoản định kỳ của file (kể cả đã kết thúc). Các tháng đã có trong file được đánh dấu "đã ghi" để không ghi lại.
+  const fixed=[],cm=today().slice(0,7);let fxOther=0;
   const FH=(S.FIXED_COST_SETTINGS||[[]])[0].map(fold),fx=n=>FH.indexOf(n);
   for(const r of (S.FIXED_COST_SETTINGS||[]).slice(1)){
-    if(r[fx("enddate")]!=="0"||r[fx("frequency")]!=="6")continue;       // 6 = hàng tháng
-    const id="kk"+r[fx("id")];if(state.fixed.some(f=>f.id===id))continue;
+    if(r[fx("frequency")]!=="6"){fxOther++;continue}                  // 6 = hàng tháng; loại khác giữ nguyên trong file xuất
     const start=normDate(r[fx("startdate")]);if(!start)continue;
-    const last=lastFix[r[fx("id")]];
-    fixed.push({id:"kk"+r[0],type:r[fx("type")]==="1"?"in":"out",catName:(cats[r[fx("categoryid")]]||{}).name||"Khác",amount:parseAmt(r[fx("amount")]),
-      day:+start.slice(8),note:String(r[fx("title")]||"").trim(),from:last?shiftMonth(last,1):start.slice(0,7)})}
+    const end=r[fx("enddate")]==="0"?"":normDate(r[fx("enddate")])||"";
+    const fid=r[fx("id")],last=end?end.slice(0,7):(lastFix[fid]||cm),gen=[];
+    for(let m=start.slice(0,7);m<=last;m=shiftMonth(m,1))gen.push(m);
+    fixed.push({id:"kk"+fid,type:r[fx("type")]==="1"?"in":"out",catName:(cats[r[fx("categoryid")]]||{}).name||"Khác",amount:parseAmt(r[fx("amount")]),
+      day:+start.slice(8),from:start.slice(0,7),end,off:+r[fx("dayoffoption")]||0,note:String(r[fx("title")]||"").trim(),gen})}
   const CH=(S.CATEGORIES||[[]])[0].map(fold),cx=n=>CH.indexOf(n);
   const fileCats=(S.CATEGORIES||[]).slice(1).map(r=>({name:String(r[cx("name")]||"").trim(),type:r[cx("type")]==="1"?"in":"out",idx:+r[cx("index")]||0}))
     .filter(c=>c.name).sort((a,b)=>a.idx-b.idx);
@@ -911,20 +946,21 @@ function importKakeibo(text){
   for(const r of (S.CATEGORIES||[]).slice(1)){const g=n=>r[cx(n)];
     kkCats[(g("type")==="1"?"in":"out")+"|"+fold(g("name"))]={id:+g("id"),icon:g("icon"),color:g("color"),index:+g("index"),accountingId:g("accountingid"),originId:g("originid")}}
   const kk={cats:kkCats,
-    fixed:(S.FIXED_COST_SETTINGS||[]).length>1?{header:S.FIXED_COST_SETTINGS[0],rows:S.FIXED_COST_SETTINGS.slice(1)}:null,
+    v:2,fixed:(S.FIXED_COST_SETTINGS||[]).length>1?{header:S.FIXED_COST_SETTINGS[0],rows:S.FIXED_COST_SETTINGS.slice(1)}:null,
     account:(S.ACCOUNT_BOOKINGS||[]).length>1?{header:S.ACCOUNT_BOOKINGS[0],row:S.ACCOUNT_BOOKINGS[1]}:null};
   const acc=(S.ACCOUNT_BOOKINGS||[[],[]]),AH=acc[0].map(fold),initial=acc[1]?numS(acc[1][AH.indexOf("initialbalance")]):0;
-  if(!items.length&&!plan.changed){toast(`Không có gì mới để nhập (${dup} dòng đã có sẵn, danh mục đã giống file)`);return}
+  if(!items.length&&!plan.changed&&!fixed.some(f=>!state.fixed.some(x=>x.id===f.id&&x.end===f.end&&x.from===f.from))){toast(`Không có gì mới để nhập (${dup} dòng đã có sẵn, danh mục đã giống file)`);return}
   confirmSheet("Nhập từ file Kakeibo?",`<p>${items.length?`Sẽ <b>thêm ${items.length.toLocaleString("vi-VN")}</b> giao dịch (${nOut.toLocaleString("vi-VN")} chi, ${nIn.toLocaleString("vi-VN")} thu) từ năm ${minY} đến ${maxY} vào dữ liệu hiện tại.`:"Không có giao dịch mới để thêm."}</p>
-    <p class="sub">${plan.changed?`• <b>Thay toàn bộ danh mục</b> bằng danh mục của file (${plan.nc.out.length} chi tiêu, ${plan.nc.in.length} thu nhập, giữ thứ tự trong file).${plan.kept.length?` Giữ lại ${plan.kept.length} danh mục cũ vì đang có giao dịch dùng: ${esc(plan.kept.join(", "))}.`:""}<br>`:""}${fixed.length?`• Thêm <b>${fixed.length}</b> khoản định kỳ đang chạy (tự ghi từ tháng sau lần cuối trong file).<br>`:""}${zero?`• Bỏ qua ${zero} dòng có số tiền 0.<br>`:""}${dup?`• Bỏ qua ${dup} dòng đã có sẵn.<br>`:""}${initial&&!state.opening?`• Số dư ban đầu: ${money(initial)}.<br>`:""}• Ngân sách trong file không được nhập.</p>`,"Nhập",()=>{
+    <p class="sub">${plan.changed?`• <b>Thay toàn bộ danh mục</b> bằng danh mục của file (${plan.nc.out.length} chi tiêu, ${plan.nc.in.length} thu nhập, giữ thứ tự trong file).${plan.kept.length?` Giữ lại ${plan.kept.length} danh mục cũ vì đang có giao dịch dùng: ${esc(plan.kept.join(", "))}.`:""}<br>`:""}${fixed.length?`• Nhập <b>${fixed.length}</b> khoản chi phí cố định / định kỳ (cả khoản đã kết thúc), xem trong Khác → Cài đặt cơ bản.<br>`:""}${zero?`• Bỏ qua ${zero} dòng có số tiền 0.<br>`:""}${dup?`• Bỏ qua ${dup} dòng đã có sẵn.<br>`:""}${initial&&!state.opening?`• Số dư ban đầu: ${money(initial)}.<br>`:""}• Ngân sách trong file không được nhập.</p>`,"Nhập",()=>{
     applyCatPlan(plan);
     let id=Math.max(Date.now(),...state.tx.map(t=>+t.id||0))+1;const cache={};
     const cid=(type,name)=>cache[type+name]||(cache[type+name]=findCat(type,name).id);
     for(const t of items){const o={id:id++,type:t.type,amount:t.amount,date:t.date,cat:cid(t.type,t.name),who:"",note:t.note};if(t.fid)o.fixed="kk"+t.fid;state.tx.push(o)}
-    for(const f of fixed)state.fixed.push({id:f.id,type:f.type,cat:cid(f.type,f.catName),amount:f.amount,who:"",note:f.note,freq:"month",day:f.day||1,month:1,active:true,from:f.from,gen:[]});
+    for(const f of fixed){const o={id:f.id,type:f.type,cat:cid(f.type,f.catName),amount:f.amount,who:"",note:f.note,freq:"month",day:f.day||1,month:+f.from.slice(5,7),active:true,from:f.from,end:f.end,off:f.off,gen:f.gen},ex=state.fixed.find(x=>x.id===f.id);
+      if(ex)Object.assign(ex,o,{who:ex.who||"",gen:[...new Set([...(ex.gen||[]),...f.gen])]});else state.fixed.push(o)}
     if(initial&&!state.opening)state.opening=initial;
     state.kk=kk;
-    save();applyFixed();ui.month=today().slice(0,7);ui.year=today().slice(0,4);render();toast(items.length?`Đã nhập ${items.length.toLocaleString("vi-VN")} giao dịch`:"Đã thay danh mục theo file")})}
+    save();applyFixed();ui.month=today().slice(0,7);ui.year=today().slice(0,4);render();toast(items.length?`Đã nhập ${items.length.toLocaleString("vi-VN")} giao dịch`:"Đã cập nhật danh mục và chi phí cố định theo file")})}
 
 function restoreFull(rows){
   const old=state,st=freshState(old.theme);st.cats={out:[],in:[]};st.members=[];state=st;
@@ -940,7 +976,7 @@ function restoreFull(rows){
     for(const r of body){                                   // vòng 2: ngân sách, khoản định kỳ, giao dịch
       if(r.k==="ngan sach"){const v=parseAmt(r.amt);if(!v)continue;if(fold(r.name)==="tong")state.budgets.__total=v;else state.budgets[findCat("out",r.name).id]=v}
       else if(r.k==="co dinh"){const x=safeJson(r.x)||{};state.fixed.push({id:x.id||newId(),type:r.ty,cat:findCat(r.ty,r.name).id,amount:parseAmt(r.amt),who:r.who,note:r.note,
-        freq:x.freq==="year"?"year":"month",day:+x.day||1,month:+x.month||1,active:x.active!==false,from:x.from||today().slice(0,7),gen:Array.isArray(x.gen)?x.gen:[]})}
+        freq:x.freq==="year"?"year":"month",day:+x.day||1,month:+x.month||1,active:x.active!==false,from:x.from||today().slice(0,7),end:x.end||"",off:+x.off||0,gen:Array.isArray(x.gen)?x.gen:[]})}
       else if(r.k==="giao dich"){const date=normDate(r.date),amount=parseAmt(r.amt);if(!date||!amount)continue;
         const t={id:id++,type:r.ty,amount,date,cat:findCat(r.ty,r.name).id,who:r.who,note:r.note};if(r.x)t.fixed=String(r.x);state.tx.push(t)}}
     if(!state.members.length)state.members=["Bố","Mẹ","Chung"];
@@ -994,8 +1030,11 @@ const actions={
   toggle(k){state.set[k]=!state.set[k];save();render()},
   "set-opt"(k){const[t,o]=OPTS[k];choiceSheet(t,o,state.set[k],val=>{state.set[k]=k==="weekStart"?+val:val;save();render()})},
   opening:openingSheet,
-  "fixed-add":()=>fixedSheet(null),
-  "fixed-edit":v=>fixedSheet(v),
+  "fixed-add":()=>fixedForm(null),
+  "fixed-edit":v=>fixedForm(v),
+  "fx-type"(v){const d=ui.fxd;if(d.type===v)return;d.type=v;d.cat=state.cats[v][0].id;renderPage()},
+  "fx-who"(v){ui.fxd.who=v;renderPage()},
+  "fx-save":fixedSave,"fx-del":fixedDelete,
   "fixed-toggle"(v){const f=state.fixed.find(x=>x.id===v);if(!f)return;f.active=!f.active;
     if(f.active){const cm=today().slice(0,7);if(f.from<cm)f.from=cm}   // bật lại: không ghi bù các tháng đã tạm dừng
     save();applyFixed();render()},
@@ -1014,6 +1053,10 @@ document.addEventListener("click",e=>{
   const b=e.target.closest("[data-act]");if(!b||b.tagName==="INPUT")return;
   const f=actions[b.dataset.act];if(f)f(b.dataset.v,b)});
 document.addEventListener("change",e=>{if(e.target.dataset.act==="mpick"&&e.target.value){ui.month=e.target.value;ui.selDay=null;render()}});
+$("#page").addEventListener("input",e=>{const k=e.target.dataset&&e.target.dataset.fxf;if(!k||!ui.fxd)return;
+  if(k==="amount"){const v=num(e.target.value);e.target.value=v?v.toLocaleString("vi-VN"):"";ui.fxd.amount=v}else if(k==="note")ui.fxd.note=e.target.value});
+$("#page").addEventListener("change",e=>{const k=e.target.dataset&&e.target.dataset.fxf;if(!k||!ui.fxd)return;
+  if(["cat","start","end","freq","endmode","off"].includes(k)){ui.fxd[k]=k==="off"?+e.target.value:e.target.value;if(k==="endmode"||k==="freq")renderPage()}});
 document.addEventListener("visibilitychange",()=>{if(!document.hidden){const n=applyFixed();if(n){render();toast(`Đã tự ghi ${n} khoản định kỳ`)}}});
 
 function setTab(t){ui.tab=t;if(ui.stack.length){ui.stack=[];renderPage()}
