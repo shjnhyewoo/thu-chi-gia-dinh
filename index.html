@@ -798,6 +798,27 @@ function importText(text){
     for(const t of items)state.tx.push({id:id++,type:t.type,amount:t.amount,date:t.date,cat:findCat(t.type,t.catName).id,who:t.who,note:t.note});
     save();ui.month=items[items.length-1].date.slice(0,7);render();toast(`Đã nhập ${items.length} giao dịch`)})}
 
+// Thay toàn bộ danh mục bằng danh sách của file (giữ id + biểu tượng của danh mục trùng tên;
+// danh mục cũ không có trong file chỉ được giữ lại nếu đang có giao dịch / khoản định kỳ dùng tới)
+function planCats(fileCats){
+  const nc={out:[],in:[]},kept=[];
+  if(!fileCats.length)return{nc:state.cats,kept,changed:false};
+  for(const fc of fileCats){
+    if(nc[fc.type].some(c=>fold(c.n)===fold(fc.name)))continue;
+    const o=state.cats[fc.type].find(c=>fold(c.n)===fold(fc.name));
+    nc[fc.type].push(o?{...o}:{id:newId(),e:guessEmoji(fc.name),n:fc.name})}
+  const used=new Set([...state.tx.map(t=>t.cat),...state.fixed.map(f=>f.cat)]);
+  for(const ty of["out","in"])for(const c of state.cats[ty])
+    if(!nc[ty].some(x=>x.id===c.id)&&used.has(c.id)){nc[ty].push(c);kept.push(c.n)}
+  const sig=l=>JSON.stringify(l.map(c=>c.id));
+  return{nc,kept,changed:sig(nc.out)!==sig(state.cats.out)||sig(nc.in)!==sig(state.cats.in)}}
+function applyCatPlan(p){
+  if(!p.changed)return;
+  state.cats=p.nc;
+  const ids=new Set([...p.nc.out,...p.nc.in].map(c=>c.id));
+  for(const k of Object.keys(state.budgets))if(k!=="__total"&&!ids.has(k))delete state.budgets[k];
+  ui.catSel={out:null,in:null}}
+
 // Nhập file sao lưu của app Kakeibo (các phần #DAILY_DATAS, #CATEGORIES, #FIXED_COST_SETTINGS, #ACCOUNT_BOOKINGS)
 function importKakeibo(text){
   const parts=text.replace(/\r/g,"").split(/^#([A-Z_]+)[ \t]*$/m),S={};
@@ -815,10 +836,10 @@ function importKakeibo(text){
     const date=normDate(r[cD]),amount=parseAmt(r[cA]);
     if(!date||!amount){zero++;continue}
     const type=r[cT]==="1"?"in":"out",ci=cats[r[cC]],name=(ci&&ci.name)||"Khác",note=String(r[cM]||"").trim();
+    const fid=cF>=0&&r[cF]&&r[cF]!=="0"?r[cF]:null;      // tháng cuối cùng đã có của khoản định kỳ (kể cả dòng đã có sẵn)
+    if(fid&&(!lastFix[fid]||date.slice(0,7)>lastFix[fid]))lastFix[fid]=date.slice(0,7);
     const key=[date,type,amount,name,note].join("|"),left=have.get(key)||0;
     if(left>0){have.set(key,left-1);dup++;continue}
-    const fid=cF>=0&&r[cF]&&r[cF]!=="0"?r[cF]:null;
-    if(fid&&(!lastFix[fid]||date.slice(0,7)>lastFix[fid]))lastFix[fid]=date.slice(0,7);
     items.push({date,type,amount,name,note,fid});
     type==="in"?nIn++:nOut++;const y=+date.slice(0,4);minY=Math.min(minY,y);maxY=Math.max(maxY,y)}
   // khoản định kỳ còn hiệu lực (không có ngày kết thúc); các khoản đã kết thúc hoặc trả góp đã có sẵn trong giao dịch
@@ -831,18 +852,21 @@ function importKakeibo(text){
     const last=lastFix[r[fx("id")]];
     fixed.push({id:"kk"+r[0],type:r[fx("type")]==="1"?"in":"out",catName:(cats[r[fx("categoryid")]]||{}).name||"Khác",amount:parseAmt(r[fx("amount")]),
       day:+start.slice(8),note:String(r[fx("title")]||"").trim(),from:last?shiftMonth(last,1):start.slice(0,7)})}
-  const known=new Set(["out","in"].flatMap(t=>state.cats[t].map(c=>t+"|"+fold(c.n))));
-  const newCats=new Set(items.filter(t=>!known.has(t.type+"|"+fold(t.name))).map(t=>t.type+"|"+fold(t.name)));
+  const CH=(S.CATEGORIES||[[]])[0].map(fold),cx=n=>CH.indexOf(n);
+  const fileCats=(S.CATEGORIES||[]).slice(1).map(r=>({name:String(r[cx("name")]||"").trim(),type:r[cx("type")]==="1"?"in":"out",idx:+r[cx("index")]||0}))
+    .filter(c=>c.name).sort((a,b)=>a.idx-b.idx);
+  const plan=planCats(fileCats);
   const acc=(S.ACCOUNT_BOOKINGS||[[],[]]),AH=acc[0].map(fold),initial=acc[1]?numS(acc[1][AH.indexOf("initialbalance")]):0;
-  if(!items.length){toast(`Không có giao dịch mới để nhập (${dup} dòng đã có sẵn)`);return}
-  confirmSheet("Nhập từ file Kakeibo?",`<p>Sẽ <b>thêm ${items.length.toLocaleString("vi-VN")}</b> giao dịch (${nOut.toLocaleString("vi-VN")} chi, ${nIn.toLocaleString("vi-VN")} thu) từ năm ${minY} đến ${maxY} vào dữ liệu hiện tại.</p>
-    <p class="sub">• Tạo thêm <b>${newCats.size}</b> danh mục mới theo tên trong file.<br>${fixed.length?`• Thêm <b>${fixed.length}</b> khoản định kỳ đang chạy (tự ghi từ tháng sau lần cuối trong file).<br>`:""}${zero?`• Bỏ qua ${zero} dòng có số tiền 0.<br>`:""}${dup?`• Bỏ qua ${dup} dòng đã có sẵn.<br>`:""}${initial&&!state.opening?`• Số dư ban đầu: ${money(initial)}.<br>`:""}• Ngân sách trong file không được nhập.</p>`,"Nhập",()=>{
+  if(!items.length&&!plan.changed){toast(`Không có gì mới để nhập (${dup} dòng đã có sẵn, danh mục đã giống file)`);return}
+  confirmSheet("Nhập từ file Kakeibo?",`<p>${items.length?`Sẽ <b>thêm ${items.length.toLocaleString("vi-VN")}</b> giao dịch (${nOut.toLocaleString("vi-VN")} chi, ${nIn.toLocaleString("vi-VN")} thu) từ năm ${minY} đến ${maxY} vào dữ liệu hiện tại.`:"Không có giao dịch mới để thêm."}</p>
+    <p class="sub">${plan.changed?`• <b>Thay toàn bộ danh mục</b> bằng danh mục của file (${plan.nc.out.length} chi tiêu, ${plan.nc.in.length} thu nhập, giữ thứ tự trong file).${plan.kept.length?` Giữ lại ${plan.kept.length} danh mục cũ vì đang có giao dịch dùng: ${esc(plan.kept.join(", "))}.`:""}<br>`:""}${fixed.length?`• Thêm <b>${fixed.length}</b> khoản định kỳ đang chạy (tự ghi từ tháng sau lần cuối trong file).<br>`:""}${zero?`• Bỏ qua ${zero} dòng có số tiền 0.<br>`:""}${dup?`• Bỏ qua ${dup} dòng đã có sẵn.<br>`:""}${initial&&!state.opening?`• Số dư ban đầu: ${money(initial)}.<br>`:""}• Ngân sách trong file không được nhập.</p>`,"Nhập",()=>{
+    applyCatPlan(plan);
     let id=Math.max(Date.now(),...state.tx.map(t=>+t.id||0))+1;const cache={};
     const cid=(type,name)=>cache[type+name]||(cache[type+name]=findCat(type,name).id);
     for(const t of items){const o={id:id++,type:t.type,amount:t.amount,date:t.date,cat:cid(t.type,t.name),who:"",note:t.note};if(t.fid)o.fixed="kk"+t.fid;state.tx.push(o)}
     for(const f of fixed)state.fixed.push({id:f.id,type:f.type,cat:cid(f.type,f.catName),amount:f.amount,who:"",note:f.note,freq:"month",day:f.day||1,month:1,active:true,from:f.from,gen:[]});
     if(initial&&!state.opening)state.opening=initial;
-    save();applyFixed();ui.month=today().slice(0,7);ui.year=today().slice(0,4);render();toast(`Đã nhập ${items.length.toLocaleString("vi-VN")} giao dịch`)})}
+    save();applyFixed();ui.month=today().slice(0,7);ui.year=today().slice(0,4);render();toast(items.length?`Đã nhập ${items.length.toLocaleString("vi-VN")} giao dịch`:"Đã thay danh mục theo file")})}
 
 function restoreFull(rows){
   const old=state,st=freshState(old.theme);st.cats={out:[],in:[]};st.members=[];state=st;
