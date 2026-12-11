@@ -757,7 +757,13 @@ function findCat(type,name){
   name=String(name||"").trim();if(!name||name==="Danh mục đã xóa")name="Khác";
   let c=state.cats[type].find(c=>fold(c.n)===fold(name));if(c)return c;
   const leg=Object.values(LEGACY).find(([e,n])=>fold(n)===fold(name));
-  c={id:newId(),e:leg?leg[0]:"🏷️",n:name};state.cats[type].push(c);return c}
+  c={id:newId(),e:leg?leg[0]:guessEmoji(name),n:name};state.cats[type].push(c);return c}
+// đoán biểu tượng theo tên danh mục khi nhập từ file ngoài
+const EMO_RULES=[[/luong/,"💼"],[/thuong/,"🎉"],[/phu cap/,"💵"],[/hoan tien/,"🪙"],[/thu nhap/,"💰"],[/dien|nuoc|mang/,"💡"],[/xang|di lai/,"🛵"],
+  [/hieu hi|om de/,"🎁"],[/le tet/,"🧧"],[/giai tri|game|clash/,"🎮"],[/suc khoe|drug|y te/,"💊"],[/cat toc/,"💈"],[/du lich/,"✈️"],[/cuoi|wedding/,"💍"],
+  [/baby|con cai/,"👶"],[/tiet kiem/,"🏦"],[/vay|\bno\b|tra gop|lai bank/,"💳"],[/learning|hoc/,"📚"],[/shopee/,"🛒"],[/food|an uong/,"🍜"],
+  [/nha|home|chung cu/,"🏠"],[/bo me|gia dinh/,"👨‍👩‍👧"],[/quan ao/,"👕"],[/giao luu/,"🥂"],[/quy|khoa/,"🧾"]];
+function guessEmoji(name){const f=fold(name);const r=EMO_RULES.find(([re])=>re.test(f));return r?r[1]:"🏷️"}
 
 function importText(text){
   text=text.replace(/^﻿/,"");
@@ -766,6 +772,7 @@ function importText(text){
     if(!d||!Array.isArray(d.tx)){toast("File không hợp lệ");return}
     confirmSheet("Khôi phục từ file cũ (JSON)?",`<p>File có <b>${d.tx.length}</b> giao dịch. Dữ liệu hiện tại (${state.tx.length} giao dịch) sẽ bị thay thế.</p>`,"Khôi phục",()=>{
       state={...freshState(),...d};normalize();save();applyTheme();ui.stack=[];render();toast(`Đã khôi phục ${d.tx.length} giao dịch`)},true);return}
+  if(/^\s*#DAILY_DATAS/.test(text)){importKakeibo(text);return}   // file sao lưu của app Kakeibo
   const rows=parseCsv(text);
   if(rows.length<2){toast("File trống hoặc không đúng định dạng");return}
   if(fold(rows[0][0])==="ban ghi"){            // file sao lưu đầy đủ của app
@@ -790,6 +797,52 @@ function importText(text){
     let id=Math.max(Date.now(),...state.tx.map(t=>+t.id||0))+1;
     for(const t of items)state.tx.push({id:id++,type:t.type,amount:t.amount,date:t.date,cat:findCat(t.type,t.catName).id,who:t.who,note:t.note});
     save();ui.month=items[items.length-1].date.slice(0,7);render();toast(`Đã nhập ${items.length} giao dịch`)})}
+
+// Nhập file sao lưu của app Kakeibo (các phần #DAILY_DATAS, #CATEGORIES, #FIXED_COST_SETTINGS, #ACCOUNT_BOOKINGS)
+function importKakeibo(text){
+  const parts=text.replace(/\r/g,"").split(/^#([A-Z_]+)[ \t]*$/m),S={};
+  for(let i=1;i<parts.length;i+=2)S[parts[i]]=parseCsv(parts[i+1].trim());
+  const daily=S.DAILY_DATAS||[];
+  if(daily.length<2){toast("File không có giao dịch nào");return}
+  const H=daily[0].map(fold),ix=n=>H.indexOf(n);
+  const cD=ix("inputdatestring"),cA=ix("amount"),cM=ix("memo"),cC=ix("categoryid"),cT=ix("type"),cF=ix("fixedcostsettingid");
+  if(cD<0||cA<0||cC<0||cT<0){toast("File Kakeibo thiếu cột cần thiết");return}
+  const cats={};for(const r of (S.CATEGORIES||[]).slice(1))cats[r[0]]={name:String(r[1]||"").trim(),type:r[4]==="1"?"in":"out"};
+  // số lượng giao dịch đã có trong app: để nhập lại cùng file không bị nhân đôi
+  const have=new Map();for(const t of state.tx){const k=[t.date,t.type,t.amount,cat(t.cat).n,t.note||""].join("|");have.set(k,(have.get(k)||0)+1)}
+  const items=[],lastFix={};let zero=0,dup=0,nIn=0,nOut=0,minY=9999,maxY=0;
+  for(const r of daily.slice(1)){
+    const date=normDate(r[cD]),amount=parseAmt(r[cA]);
+    if(!date||!amount){zero++;continue}
+    const type=r[cT]==="1"?"in":"out",ci=cats[r[cC]],name=(ci&&ci.name)||"Khác",note=String(r[cM]||"").trim();
+    const key=[date,type,amount,name,note].join("|"),left=have.get(key)||0;
+    if(left>0){have.set(key,left-1);dup++;continue}
+    const fid=cF>=0&&r[cF]&&r[cF]!=="0"?r[cF]:null;
+    if(fid&&(!lastFix[fid]||date.slice(0,7)>lastFix[fid]))lastFix[fid]=date.slice(0,7);
+    items.push({date,type,amount,name,note,fid});
+    type==="in"?nIn++:nOut++;const y=+date.slice(0,4);minY=Math.min(minY,y);maxY=Math.max(maxY,y)}
+  // khoản định kỳ còn hiệu lực (không có ngày kết thúc); các khoản đã kết thúc hoặc trả góp đã có sẵn trong giao dịch
+  const fixed=[];
+  const FH=(S.FIXED_COST_SETTINGS||[[]])[0].map(fold),fx=n=>FH.indexOf(n);
+  for(const r of (S.FIXED_COST_SETTINGS||[]).slice(1)){
+    if(r[fx("enddate")]!=="0"||r[fx("frequency")]!=="6")continue;       // 6 = hàng tháng
+    const id="kk"+r[fx("id")];if(state.fixed.some(f=>f.id===id))continue;
+    const start=normDate(r[fx("startdate")]);if(!start)continue;
+    const last=lastFix[r[fx("id")]];
+    fixed.push({id:"kk"+r[0],type:r[fx("type")]==="1"?"in":"out",catName:(cats[r[fx("categoryid")]]||{}).name||"Khác",amount:parseAmt(r[fx("amount")]),
+      day:+start.slice(8),note:String(r[fx("title")]||"").trim(),from:last?shiftMonth(last,1):start.slice(0,7)})}
+  const known=new Set(["out","in"].flatMap(t=>state.cats[t].map(c=>t+"|"+fold(c.n))));
+  const newCats=new Set(items.filter(t=>!known.has(t.type+"|"+fold(t.name))).map(t=>t.type+"|"+fold(t.name)));
+  const acc=(S.ACCOUNT_BOOKINGS||[[],[]]),AH=acc[0].map(fold),initial=acc[1]?numS(acc[1][AH.indexOf("initialbalance")]):0;
+  if(!items.length){toast(`Không có giao dịch mới để nhập (${dup} dòng đã có sẵn)`);return}
+  confirmSheet("Nhập từ file Kakeibo?",`<p>Sẽ <b>thêm ${items.length.toLocaleString("vi-VN")}</b> giao dịch (${nOut.toLocaleString("vi-VN")} chi, ${nIn.toLocaleString("vi-VN")} thu) từ năm ${minY} đến ${maxY} vào dữ liệu hiện tại.</p>
+    <p class="sub">• Tạo thêm <b>${newCats.size}</b> danh mục mới theo tên trong file.<br>${fixed.length?`• Thêm <b>${fixed.length}</b> khoản định kỳ đang chạy (tự ghi từ tháng sau lần cuối trong file).<br>`:""}${zero?`• Bỏ qua ${zero} dòng có số tiền 0.<br>`:""}${dup?`• Bỏ qua ${dup} dòng đã có sẵn.<br>`:""}${initial&&!state.opening?`• Số dư ban đầu: ${money(initial)}.<br>`:""}• Ngân sách trong file không được nhập.</p>`,"Nhập",()=>{
+    let id=Math.max(Date.now(),...state.tx.map(t=>+t.id||0))+1;const cache={};
+    const cid=(type,name)=>cache[type+name]||(cache[type+name]=findCat(type,name).id);
+    for(const t of items){const o={id:id++,type:t.type,amount:t.amount,date:t.date,cat:cid(t.type,t.name),who:"",note:t.note};if(t.fid)o.fixed="kk"+t.fid;state.tx.push(o)}
+    for(const f of fixed)state.fixed.push({id:f.id,type:f.type,cat:cid(f.type,f.catName),amount:f.amount,who:"",note:f.note,freq:"month",day:f.day||1,month:1,active:true,from:f.from,gen:[]});
+    if(initial&&!state.opening)state.opening=initial;
+    save();applyFixed();ui.month=today().slice(0,7);ui.year=today().slice(0,4);render();toast(`Đã nhập ${items.length.toLocaleString("vi-VN")} giao dịch`)})}
 
 function restoreFull(rows){
   const old=state,st=freshState(old.theme);st.cats={out:[],in:[]};st.members=[];state=st;
