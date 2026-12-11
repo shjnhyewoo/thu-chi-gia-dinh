@@ -8,6 +8,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
 import android.provider.MediaStore;
+import android.provider.Settings;
 import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
@@ -16,7 +17,15 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
+import androidx.core.content.FileProvider;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
 import java.io.File;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.io.FileOutputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
@@ -94,8 +103,146 @@ public class MainActivity extends Activity {
         }
     }
 
+
+    // ===== Cập nhật ứng dụng: kiểm tra bản mới trên GitHub Releases, tải về và mở trình cài đặt của Android =====
+    private static final String LATEST_API = "https://api.github.com/repos/shjnhyewoo/thu-chi-gia-dinh/releases/latest";
+    private static final String APK_PREFIX = "https://github.com/shjnhyewoo/thu-chi-gia-dinh/releases/download/";
+
+    /** Gửi kết quả về trang web: window.onUpdate({state: ...}) */
+    private void pushUpdate(JSONObject o) {
+        final String js = "window.onUpdate&&window.onUpdate(" + o.toString() + ")";
+        runOnUiThread(() -> web.evaluateJavascript(js, null));
+    }
+
+    private HttpURLConnection open(String url) throws Exception {
+        HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+        c.setConnectTimeout(15000);
+        c.setReadTimeout(30000);
+        c.setRequestProperty("User-Agent", "ThuChiGiaDinh-App");
+        c.setRequestProperty("Accept", "application/vnd.github+json");
+        return c;
+    }
+
+    private void checkUpdateNow() {
+        JSONObject out = new JSONObject();
+        try {
+            out.put("state", "info");
+            HttpURLConnection c = open(LATEST_API);
+            int code = c.getResponseCode();
+            if (code != 200) throw new Exception("Máy chủ trả về mã " + code);
+            StringBuilder sb = new StringBuilder();
+            try (InputStream in = c.getInputStream()) {
+                byte[] buf = new byte[8192];
+                int n;
+                java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+                while ((n = in.read(buf)) > 0) bo.write(buf, 0, n);
+                sb.append(bo.toString("UTF-8"));
+            }
+            JSONObject j = new JSONObject(sb.toString());
+            out.put("ok", true);
+            out.put("tag", j.optString("tag_name"));
+            out.put("notes", j.optString("body"));
+            JSONArray assets = j.optJSONArray("assets");
+            if (assets != null) {
+                for (int i = 0; i < assets.length(); i++) {
+                    JSONObject a = assets.getJSONObject(i);
+                    if (a.optString("name").endsWith(".apk")) {
+                        out.put("url", a.optString("browser_download_url"));
+                        out.put("size", a.optLong("size"));
+                        break;
+                    }
+                }
+            }
+        } catch (Exception e) {
+            try {
+                out.put("ok", false);
+                out.put("error", String.valueOf(e.getMessage()));
+            } catch (Exception ignored) { }
+        }
+        pushUpdate(out);
+    }
+
+    private void downloadAndInstall(String url) {
+        JSONObject st = new JSONObject();
+        try {
+            File dir = new File(getCacheDir(), "update");
+            dir.mkdirs();
+            File[] old = dir.listFiles();
+            if (old != null) for (File f : old) f.delete();
+            File apk = new File(dir, "ThuChiGiaDinh.apk");
+
+            HttpURLConnection c = open(url);
+            c.setRequestProperty("Accept", "application/octet-stream");
+            if (c.getResponseCode() != 200) throw new Exception("Máy chủ trả về mã " + c.getResponseCode());
+            long total = c.getContentLengthLong();
+            long done = 0;
+            int lastPct = -1;
+            try (InputStream in = c.getInputStream(); FileOutputStream os = new FileOutputStream(apk)) {
+                byte[] buf = new byte[32768];
+                int n;
+                while ((n = in.read(buf)) > 0) {
+                    os.write(buf, 0, n);
+                    done += n;
+                    if (total > 0) {
+                        int pct = (int) (done * 100 / total);
+                        if (pct != lastPct) {
+                            lastPct = pct;
+                            pushUpdate(new JSONObject().put("state", "progress").put("pct", pct));
+                        }
+                    }
+                }
+            }
+            if (total > 0 && done != total) throw new Exception("File tải về bị thiếu, hãy thử lại");
+            if (done < 100000) throw new Exception("File tải về không hợp lệ");
+
+            Uri uri = FileProvider.getUriForFile(this, getPackageName() + ".fileprovider", apk);
+            Intent i = new Intent(Intent.ACTION_VIEW);
+            i.setDataAndType(uri, "application/vnd.android.package-archive");
+            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+            runOnUiThread(() -> startActivity(i));
+            pushUpdate(st.put("state", "installing"));
+        } catch (Exception e) {
+            try {
+                pushUpdate(new JSONObject().put("state", "error").put("error", String.valueOf(e.getMessage())));
+            } catch (Exception ignored) { }
+        }
+    }
+
     /** Cho trang web lưu file xuất (JSON/CSV) vào thư mục Tải xuống của điện thoại. */
     class Bridge {
+
+        @JavascriptInterface
+        public String version() {
+            try {
+                return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+            } catch (Exception e) {
+                return "";
+            }
+        }
+
+        @JavascriptInterface
+        public void checkUpdate() {
+            new Thread(MainActivity.this::checkUpdateNow).start();
+        }
+
+        @JavascriptInterface
+        public void installUpdate(String url) {
+            try {
+                if (url == null || !url.startsWith(APK_PREFIX)) throw new Exception("Địa chỉ tải không hợp lệ");
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !getPackageManager().canRequestPackageInstalls()) {
+                    // Lần đầu Android cần bạn cho phép app này cài ứng dụng
+                    runOnUiThread(() -> startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                            Uri.parse("package:" + getPackageName()))));
+                    pushUpdate(new JSONObject().put("state", "permission"));
+                    return;
+                }
+                new Thread(() -> downloadAndInstall(url)).start();
+            } catch (Exception e) {
+                try {
+                    pushUpdate(new JSONObject().put("state", "error").put("error", String.valueOf(e.getMessage())));
+                } catch (Exception ignored) { }
+            }
+        }
         @JavascriptInterface
         public String saveFile(String name, String mime, String text) {
             try {

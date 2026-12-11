@@ -497,6 +497,48 @@ function renderBudget(){
 }
 
 /* ============ 5. Khác ============ */
+/* ============ cập nhật ứng dụng (chỉ có trong bản Android) ============ */
+const hasApp=!!(window.AndroidBridge&&typeof AndroidBridge.checkUpdate==="function");
+const appVer=()=>{try{return hasApp?String(AndroidBridge.version()||""):""}catch(e){return ""}};
+const verNum=v=>String(v||"").replace(/^v/i,"").split(".").map(n=>parseInt(n)||0);
+function newerVer(a,b){const x=verNum(a),y=verNum(b);for(let i=0;i<Math.max(x.length,y.length);i++){const d=(x[i]||0)-(y[i]||0);if(d)return d>0}return false}
+ui.upd={st:"idle"};
+function updDraw(bg){
+  const u=ui.upd,body=bg.querySelector(".body"),sz=n=>n?(n/1048576).toFixed(1).replace(".",",")+" MB":"";
+  const note=(u.notes||"").split("\n")[0].trim();
+  let h="",btns="";
+  if(u.st==="checking")h=`<p>Đang kiểm tra bản mới…</p>`;
+  else if(u.st==="latest")h=`<p>✅ Bạn đang dùng <b>bản mới nhất</b> (${esc(u.cur||appVer())}).</p>`,btns=`<button class="pri" data-u="close">Đóng</button>`;
+  else if(u.st==="new")h=`<p>Có bản mới <b>${esc(u.tag)}</b>${u.size?` (${sz(u.size)})`:""}. Bạn đang dùng ${esc(u.cur)}.</p>${note?`<p class="sub">${esc(note)}</p>`:""}<p class="sub">Dữ liệu của bạn được giữ nguyên khi cập nhật.</p>`,btns=`<button data-u="close">Để sau</button><button class="pri" data-u="go">Tải và cài đặt</button>`;
+  else if(u.st==="progress")h=`<p>Đang tải bản mới… <b>${u.pct||0}%</b></p><div class="track" style="margin:10px 0 0"><div class="fill" style="width:${u.pct||0}%"></div></div>`;
+  else if(u.st==="installing")h=`<p>✅ Đã tải xong. Hãy bấm <b>Cài đặt</b> (hoặc <b>Cập nhật</b>) ở cửa sổ của Android vừa hiện ra.</p><p class="sub">Nếu không thấy cửa sổ đó, bấm "Cài lại".</p>`,btns=`<button data-u="close">Đóng</button><button class="pri" data-u="go">Cài lại</button>`;
+  else if(u.st==="permission")h=`<p>Lần đầu, Android cần bạn <b>cho phép app này cài đặt ứng dụng</b>.</p><p class="sub">Bật công tắc ở màn hình vừa mở, bấm quay lại app, rồi bấm "Tải và cài đặt" lần nữa.</p>`,btns=`<button data-u="close">Đóng</button><button class="pri" data-u="go">Tải và cài đặt</button>`;
+  else h=`<p>Không kiểm tra / tải được${u.msg?`: ${esc(u.msg)}`:""}.</p><p class="sub">Hãy kiểm tra kết nối mạng rồi thử lại.</p>`,btns=`<button data-u="close">Đóng</button><button class="pri" data-u="retry">Thử lại</button>`;
+  body.innerHTML=h+(btns?`<div class="row2">${btns}</div>`:"");
+  body.querySelectorAll("[data-u]").forEach(b=>b.onclick=()=>{const a=b.dataset.u;
+    if(a==="close")closeSheet();
+    else if(a==="retry"){ui.upd={st:"checking"};updDraw(bg);AndroidBridge.checkUpdate()}
+    else if(a==="go"){ui.upd={...ui.upd,st:"progress",pct:0};updDraw(bg);AndroidBridge.installUpdate(ui.upd.url)}})}
+function updateSheet(){
+  if(!hasApp)return;
+  ui.upd={st:"checking"};
+  sheet("Cập nhật ứng dụng","",bg=>{bg.dataset.upd="1";updDraw(bg)});
+  AndroidBridge.checkUpdate()}
+// Android gọi hàm này để báo kết quả kiểm tra / tải
+window.onUpdate=o=>{
+  if(o.state==="info"){
+    const cur=appVer(),isNew=o.ok&&o.url&&newerVer(o.tag,cur);
+    ui.updLast=Date.now();try{localStorage.setItem("thuchi-updcheck",String(ui.updLast))}catch(e){}
+    if(isNew)ui.updNew=o.tag;else if(o.ok)ui.updNew="";
+    if(ui.updAuto){ui.updAuto=false;                       // kiểm tra tự động lúc mở app: chỉ báo nhẹ, không bật bảng
+      if(isNew){toast(`Có bản mới ${o.tag} · vào Khác → Cập nhật ứng dụng`);if(ui.tab==="more")render()}return}
+    ui.upd=!o.ok?{st:"error",msg:o.error}:isNew?{st:"new",tag:o.tag,url:o.url,size:o.size,notes:o.notes,cur}:{st:"latest",cur}}
+  else ui.upd={...ui.upd,...o,st:o.state==="error"?"error":o.state,msg:o.error};
+  const bg=$("#sheet");if(bg&&bg.dataset.upd)updDraw(bg)};
+function autoCheckUpdate(){   // tối đa 1 lần / 12 giờ, im lặng nếu lỗi
+  if(!hasApp)return;let last=0;try{last=+localStorage.getItem("thuchi-updcheck")||0}catch(e){}
+  if(Date.now()-last<12*3600e3)return;ui.updAuto=true;setTimeout(()=>{try{AndroidBridge.checkUpdate()}catch(e){}},2500)}
+
 function renderMore(){
   const R=(ic,n,r,act,v)=>`<button class="mrow" data-act="${act}"${v!=null?` data-v="${v}"`:""}><span class="ic">${ic}</span><span class="n">${n}</span>${r?`<span class="r">${r}</span>`:""}</button>`;
   $("#v-more").innerHTML=`
@@ -517,8 +559,9 @@ function renderMore(){
   ${R("💾","Sao lưu dữ liệu (CSV)",state.tx.length+" giao dịch","backup")}
   ${R("📥","Khôi phục / nhập từ file CSV","","import")}
   <div class="menu-gap"></div>
+  ${hasApp?R("⬆️","Cập nhật ứng dụng",ui.updNew?`<b style="color:var(--brand)">Có bản mới ${esc(ui.updNew)}</b>`:"Phiên bản "+esc(appVer()),"upd")+`<div class="menu-gap"></div>`:""}
   ${R("🗑️","Xóa toàn bộ dữ liệu","","wipe").replace('class="mrow"','class="mrow danger"')}
-  <div class="foot-note">Thu Chi Gia Đình · Dữ liệu chỉ lưu trên thiết bị này.<br>Nên sao lưu CSV định kỳ mỗi tháng.</div>
+  <div class="foot-note">Thu Chi Gia Đình · Dữ liệu chỉ lưu trên thiết bị này, app chỉ dùng mạng khi kiểm tra cập nhật.<br>Nên sao lưu CSV định kỳ mỗi tháng.</div>
   <input type="file" id="importFile" accept=".csv,.json,text/csv,application/json,text/plain" hidden>`;
   $("#importFile").addEventListener("change",async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;
     try{importText(await f.text())}catch(err){toast("Không đọc được file")}});
@@ -1059,6 +1102,7 @@ const actions={
   toggle(k){state.set[k]=!state.set[k];save();render()},
   "set-opt"(k){const[t,o]=OPTS[k];choiceSheet(t,o,state.set[k],val=>{state.set[k]=k==="weekStart"?+val:val;save();render()})},
   opening:openingSheet,
+  upd:updateSheet,
   "fixed-add":()=>fixedForm(null),
   "fixed-edit":v=>fixedForm(v),
   "fx-type"(v){const d=ui.fxd;if(d.type===v)return;d.type=v;d.cat=state.cats[v][0].id;renderPage()},
@@ -1104,6 +1148,7 @@ applyTheme();
 const autoN=applyFixed();
 setTab(ui.tab);
 if(autoN)setTimeout(()=>toast(`Đã tự ghi ${autoN} khoản định kỳ`),500);
+autoCheckUpdate();
 </script>
 </body>
 </html>

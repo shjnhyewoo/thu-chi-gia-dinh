@@ -58,9 +58,12 @@ jobs:
       - name: Đăng lên trang Releases
         env:
           GH_TOKEN: ${{ github.token }}
+          COMMIT_MSG: ${{ github.event.head_commit.message }}
         run: |
           TAG="v1.0.${{ github.run_number }}"
+          SUBJ=$(printf '%s' "$COMMIT_MSG" | head -n1)
+          [ -z "$SUBJ" ] && SUBJ="Cập nhật ứng dụng"
           gh release create "$TAG" ThuChiGiaDinh.apk \
             --title "Thu Chi Gia Đình $TAG" \
-            --notes "Tải file **ThuChiGiaDinh.apk** bên dưới về điện thoại Android rồi mở để cài đặt." \
+            --notes "$SUBJ"$'\n\n'"Tải file **ThuChiGiaDinh.apk** bên dưới về điện thoại Android rồi mở để cài đặt." \
             --latest
