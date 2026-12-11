@@ -74,11 +74,11 @@ input,select{font:inherit;color:inherit}
 .cal .d.other{background:#f7f7f7;color:#bbb} .cal .d.other .num{color:#c8c8c8}
 .cal .d.today{background:#fff5e0} .cal .d.today .num{font-weight:700}
 .cal .d.sel{outline:2px solid var(--brand);outline-offset:-2px}
-.cal .d .v{margin-top:auto;text-align:right;font-size:10.5px;line-height:1.25;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden}
+.cal .d .v{margin-top:auto;text-align:right;font-size:10.5px;font-weight:700;line-height:1.25;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden}
 .cal .d .v .i{color:var(--in);display:block} .cal .d .v .o{color:var(--out);display:block}
 .sum3{margin:14px 16px;background:var(--card);border-radius:8px;box-shadow:0 1px 4px rgba(0,0,0,.08);display:grid;grid-template-columns:1fr 1fr 1fr;padding:12px 0}
 .sum3>div{text-align:center;border-right:1px solid var(--line)} .sum3>div:last-child{border:0}
-.sum3 .l{font-size:15px} .sum3 .v{font-size:17px;font-weight:600;font-variant-numeric:tabular-nums}
+.sum3 .l{font-size:15px} .sum3 .v{font-size:15.5px;font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
 .avg .avg-t{margin:14px 16px 0;font-size:14px;color:var(--muted)}
 .avg .sum3{margin:6px 16px 14px}
 .in{color:var(--in)} .out{color:var(--out)}
@@ -88,7 +88,7 @@ input,select{font:inherit;color:inherit}
 .txi .mid{flex:1;min-width:0}
 .txi .t{font-size:17px;font-weight:600}
 .txi .s{font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.txi .a{font-size:17px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.txi .a{font-size:17px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
 .empty{text-align:center;color:var(--muted);padding:30px 16px;background:var(--card)}
 .clear-filter{display:block;margin:0 auto 10px;color:var(--brand);font-size:14px}
 /* report */
@@ -136,12 +136,13 @@ input,select{font:inherit;color:inherit}
 .brow .h{display:flex;align-items:center;gap:10px}
 .brow .h .e{font-size:24px}
 .brow .h .n{flex:1;font-size:18px}
-.brow .h .st{color:var(--muted);font-size:15px}
+.brow .h .st{color:var(--text);font-size:15px;font-weight:700}
 .brow .track{height:10px;border-radius:99px;background:#eee;margin:10px 70px 0 0;overflow:hidden;position:relative}
 .brow .fill{height:100%;border-radius:99px;background:var(--ok)}
 .brow .fill.warn{background:#e6a23c} .brow .fill.over{background:var(--danger)}
 .brow .foot{display:flex;justify-content:space-between;font-size:13px;color:var(--muted);margin-top:4px}
-.brow .foot .over{color:var(--danger);font-weight:600}
+.brow .foot b{font-weight:700;color:var(--text)}
+.brow .foot .over,.brow .foot .over b{color:var(--danger);font-weight:700}
 .brow.total{background:#fffaf3}
 /* more + settings rows */
 .menu-gap{height:20px}
@@ -271,7 +272,7 @@ const rnd=n=>Math.round(n)||0;
 const money=n=>rnd(n).toLocaleString("vi-VN")+"₫";
 const mnum=n=>rnd(n).toLocaleString("vi-VN");
 // cỡ chữ vừa khít chiều rộng maxW (px) để luôn hiện đủ số tiền, không viết tắt
-function fitFont(s,maxW,maxF){const d=(s.match(/\d/g)||[]).length,o=s.length-d;return Math.max(6,Math.min(maxF,maxW/(d*.67+o*.34))).toFixed(1)}
+function fitFont(s,maxW,maxF){const d=(s.match(/\d/g)||[]).length,o=s.length-d;return Math.max(6,Math.min(maxF,maxW/(d*.72+o*.36))).toFixed(1)}
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const num=s=>Number(String(s).replace(/[^\d]/g,""))||0;
 const numS=s=>(/^\s*[-−–]/.test(String(s))?-1:1)*num(s);
@@ -425,11 +426,13 @@ function renderCal(){
   const ws=+state.set.weekStart,order=ws===1?[1,2,3,4,5,6,0]:[0,1,2,3,4,5,6];
   const first=(new Date(y,m-1,1).getDay()-ws+7)%7,n=daysIn(y,m),prevN=daysIn(y,m-1),td=today(),amt=state.set.calAmt;
   let cells="";
+  const firstTx=state.tx.reduce((a,t)=>t.date<a?t.date:a,"9999-99-99");      // ngày có giao dịch đầu tiên: từ đó trở đi, ngày trống mặc định là 0
   for(let k=0;k<first;k++)cells+=`<div class="d other"><span class="num">${prevN-first+k+1}</span></div>`;
   for(let d=1;d<=n;d++){const ds=`${ui.month}-${pad(d)}`,wd=new Date(y,m-1,d).getDay(),v=byDay[d];let vh="";
     const cs=(cls,n)=>{const s=mnum(n);return `<span class="${cls}" style="font-size:${fitFont(s,46,10.5)}px">${s}</span>`};
     if(v){if(amt==="net"){const x=v.i-v.o;vh=cs(x<0?"o":"i",x)}
       else{if((amt==="both"||amt==="in")&&v.i)vh+=cs("i",v.i);if((amt==="both"||amt==="out")&&v.o)vh+=cs("o",v.o)}}
+    else if(ds<=td&&ds>=firstTx)vh=cs(amt==="in"||amt==="net"?"i":"o",0);
     cells+=`<button class="d ${wd===6?"sat":wd===0?"sun":""} ${ds===td?"today":""} ${ui.selDay===ds?"sel":""}" data-act="day" data-v="${ds}">
       <span class="num">${d}</span><span class="v">${vh}</span></button>`}
   const tail=(7-(first+n)%7)%7;for(let k=1;k<=tail;k++)cells+=`<div class="d other"><span class="num">${k}</span></div>`;
@@ -465,10 +468,10 @@ function renderReport(){
 
 /* ============ 4. Ngân sách ============ */
 function brow(key,e,n,spent,budget,isTotal){
-  let st="Chưa đặt",fill="",foot=`<span>Đã chi ${money(spent)}</span><span></span>`;
+  let st="Chưa đặt",fill="",foot=`<span>Đã chi <b>${money(spent)}</b></span><span></span>`;
   if(budget){const p=spent/budget;st=money(budget);
     fill=`<div class="fill ${p>1?"over":p>.8?"warn":""}" style="width:${Math.min(100,p*100)}%"></div>`;
-    foot=`<span>Đã chi ${money(spent)}</span>${p>1?`<span class="over">Vượt ${money(spent-budget)}</span>`:`<span>Còn ${money(budget-spent)}</span>`}`}
+    foot=`<span>Đã chi <b>${money(spent)}</b></span>${p>1?`<span class="over">Vượt <b>${money(spent-budget)}</b></span>`:`<span>Còn <b>${money(budget-spent)}</b></span>`}`}
   return `<button class="brow ${isTotal?"total":""}" data-act="set-budget" data-v="${key}"><div class="h">${e?`<span class="e">${e}</span>`:""}<span class="n">${esc(n)}</span><span class="st">${st}</span></div>
     <div class="track">${fill}</div><div class="foot">${foot}</div></button>`}
 function renderBudget(){
@@ -809,7 +812,10 @@ function kakeiboCsv(){
   const catIds=new Set(catRows.map(r=>r[0]));
   const fxOk=fxRows.filter(r=>catIds.has(+r[5]));         // bỏ khoản trỏ tới danh mục đã xóa
   const fxIds=new Set(fxOk.map(r=>+r[0]));
-  const D=txs.map(t=>[slash(t.date),t.amount,q(t.note||""),catId[t.type+"|"+fold(cat(t.cat).n)],t.type==="in"?1:0,iso(t.date),iso(t.date),fxIds.has(fxMap[t.fixed])?fxMap[t.fixed]:0,accId].join(","));
+  const D0=txs.map(t=>[t.date,[slash(t.date),t.amount,q(t.note||""),catId[t.type+"|"+fold(cat(t.cat).n)],t.type==="in"?1:0,iso(t.date),iso(t.date),fxIds.has(fxMap[t.fixed])?fxMap[t.fixed]:0,accId].join(",")]);
+  for(const z of (kk.zeros||[])){const zd=normDate(z[0]);if(!zd||!catIds.has(+z[3]))continue;   // giữ nguyên các dòng số 0 của Kakeibo
+    D0.push([zd,[z[0],z[1],q(z[2]),z[3],z[4],z[5],z[6],fxIds.has(+z[7])?z[7]:0,z[8]].join(",")])}
+  D0.sort((a,b)=>a[0]<b[0]?-1:a[0]>b[0]?1:0);const D=D0.map(x=>x[1]);
   const accRow=acc.row.slice();accRow[7]=state.opening||0;accRow[8]=state.set.showOpening?1:0;
   return ["#DAILY_DATAS","inputDateString,amount,memo,categoryId,type,createdAt,updatedAt,fixedCostSettingId,accountingId",...D,"",
     "#CATEGORIES","id,name,icon,color,type,index,accountingId,originId",...catRows.map(r=>r.join(",")),"",
@@ -915,10 +921,10 @@ function importKakeibo(text){
   const cats={};for(const r of (S.CATEGORIES||[]).slice(1))cats[r[0]]={name:String(r[1]||"").trim(),type:r[4]==="1"?"in":"out"};
   // số lượng giao dịch đã có trong app: để nhập lại cùng file không bị nhân đôi
   const have=new Map();for(const t of state.tx){const k=[t.date,t.type,t.amount,cat(t.cat).n,t.note||""].join("|");have.set(k,(have.get(k)||0)+1)}
-  const items=[],lastFix={};let zero=0,dup=0,nIn=0,nOut=0,minY=9999,maxY=0;
+  const items=[],lastFix={},zeros=[];let zero=0,dup=0,nIn=0,nOut=0,minY=9999,maxY=0;
   for(const r of daily.slice(1)){
     const date=normDate(r[cD]),amount=parseAmt(r[cA]);
-    if(!date||!amount){zero++;continue}
+    if(!date||!amount){zero++;if(date)zeros.push(r.slice(0,9));continue}
     const type=r[cT]==="1"?"in":"out",ci=cats[r[cC]],name=(ci&&ci.name)||"Khác",note=String(r[cM]||"").trim();
     const fid=cF>=0&&r[cF]&&r[cF]!=="0"?r[cF]:null;      // tháng cuối cùng đã có của khoản định kỳ (kể cả dòng đã có sẵn)
     if(fid&&(!lastFix[fid]||date.slice(0,7)>lastFix[fid]))lastFix[fid]=date.slice(0,7);
@@ -946,12 +952,12 @@ function importKakeibo(text){
   for(const r of (S.CATEGORIES||[]).slice(1)){const g=n=>r[cx(n)];
     kkCats[(g("type")==="1"?"in":"out")+"|"+fold(g("name"))]={id:+g("id"),icon:g("icon"),color:g("color"),index:+g("index"),accountingId:g("accountingid"),originId:g("originid")}}
   const kk={cats:kkCats,
-    v:2,fixed:(S.FIXED_COST_SETTINGS||[]).length>1?{header:S.FIXED_COST_SETTINGS[0],rows:S.FIXED_COST_SETTINGS.slice(1)}:null,
+    v:2,zeros,fixed:(S.FIXED_COST_SETTINGS||[]).length>1?{header:S.FIXED_COST_SETTINGS[0],rows:S.FIXED_COST_SETTINGS.slice(1)}:null,
     account:(S.ACCOUNT_BOOKINGS||[]).length>1?{header:S.ACCOUNT_BOOKINGS[0],row:S.ACCOUNT_BOOKINGS[1]}:null};
   const acc=(S.ACCOUNT_BOOKINGS||[[],[]]),AH=acc[0].map(fold),initial=acc[1]?numS(acc[1][AH.indexOf("initialbalance")]):0;
   if(!items.length&&!plan.changed&&!fixed.some(f=>!state.fixed.some(x=>x.id===f.id&&x.end===f.end&&x.from===f.from))){toast(`Không có gì mới để nhập (${dup} dòng đã có sẵn, danh mục đã giống file)`);return}
   confirmSheet("Nhập từ file Kakeibo?",`<p>${items.length?`Sẽ <b>thêm ${items.length.toLocaleString("vi-VN")}</b> giao dịch (${nOut.toLocaleString("vi-VN")} chi, ${nIn.toLocaleString("vi-VN")} thu) từ năm ${minY} đến ${maxY} vào dữ liệu hiện tại.`:"Không có giao dịch mới để thêm."}</p>
-    <p class="sub">${plan.changed?`• <b>Thay toàn bộ danh mục</b> bằng danh mục của file (${plan.nc.out.length} chi tiêu, ${plan.nc.in.length} thu nhập, giữ thứ tự trong file).${plan.kept.length?` Giữ lại ${plan.kept.length} danh mục cũ vì đang có giao dịch dùng: ${esc(plan.kept.join(", "))}.`:""}<br>`:""}${fixed.length?`• Nhập <b>${fixed.length}</b> khoản chi phí cố định / định kỳ (cả khoản đã kết thúc), xem trong Khác → Cài đặt cơ bản.<br>`:""}${zero?`• Bỏ qua ${zero} dòng có số tiền 0.<br>`:""}${dup?`• Bỏ qua ${dup} dòng đã có sẵn.<br>`:""}${initial&&!state.opening?`• Số dư ban đầu: ${money(initial)}.<br>`:""}• Ngân sách trong file không được nhập.</p>`,"Nhập",()=>{
+    <p class="sub">${plan.changed?`• <b>Thay toàn bộ danh mục</b> bằng danh mục của file (${plan.nc.out.length} chi tiêu, ${plan.nc.in.length} thu nhập, giữ thứ tự trong file).${plan.kept.length?` Giữ lại ${plan.kept.length} danh mục cũ vì đang có giao dịch dùng: ${esc(plan.kept.join(", "))}.`:""}<br>`:""}${fixed.length?`• Nhập <b>${fixed.length}</b> khoản chi phí cố định / định kỳ (cả khoản đã kết thúc), xem trong Khác → Cài đặt cơ bản.<br>`:""}${zero?`• ${zero} dòng có số tiền 0 (ngày không chi) không cần nhập: app tự hiện 0 cho ngày trống, và vẫn ghi lại khi xuất sang Kakeibo.<br>`:""}${dup?`• Bỏ qua ${dup} dòng đã có sẵn.<br>`:""}${initial&&!state.opening?`• Số dư ban đầu: ${money(initial)}.<br>`:""}• Ngân sách trong file không được nhập.</p>`,"Nhập",()=>{
     applyCatPlan(plan);
     let id=Math.max(Date.now(),...state.tx.map(t=>+t.id||0))+1;const cache={};
     const cid=(type,name)=>cache[type+name]||(cache[type+name]=findCat(type,name).id);
