@@ -44,8 +44,10 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           VERSION_CODE: ${{ github.run_number }}
-          VERSION_NAME: 1.0.${{ github.run_number }}
-        run: gradle assembleRelease --no-daemon
+        run: |
+          # Bản 2.0 bắt đầu từ lần chạy số 16 (v2.0.0); các bản sau tăng dần v2.0.1, v2.0.2...
+          export VERSION_NAME="2.0.$(( ${{ github.run_number }} - 16 ))"
+          gradle assembleRelease --no-daemon
 
       - name: Đổi tên file
         run: cp android/app/build/outputs/apk/release/app-release.apk ThuChiGiaDinh.apk
@@ -60,7 +62,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           COMMIT_MSG: ${{ github.event.head_commit.message }}
         run: |
-          TAG="v1.0.${{ github.run_number }}"
+          TAG="v2.0.$(( ${{ github.run_number }} - 16 ))"
           SUBJ=$(printf '%s' "$COMMIT_MSG" | head -n1)
           [ -z "$SUBJ" ] && SUBJ="Cập nhật ứng dụng"
           gh release create "$TAG" ThuChiGiaDinh.apk \
