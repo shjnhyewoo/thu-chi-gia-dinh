@@ -220,6 +220,21 @@ public class MainActivity extends Activity {
             }
         }
 
+        /** Đổi màu thanh trạng thái / thanh điều hướng theo màu nền của chủ đề (vd "#fdf5ec"). */
+        @JavascriptInterface
+        public void setBars(String hex) {
+            try {
+                final int color = android.graphics.Color.parseColor(hex);
+                runOnUiThread(() -> {
+                    getWindow().setStatusBarColor(color);
+                    getWindow().setNavigationBarColor(color);
+                    web.setSystemUiVisibility(web.getSystemUiVisibility()
+                            | android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+                            | android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+                });
+            } catch (Exception ignored) { }
+        }
+
         @JavascriptInterface
         public void checkUpdate() {
             new Thread(MainActivity.this::checkUpdateNow).start();
