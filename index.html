@@ -44,9 +44,14 @@ input,select{font:inherit;color:inherit}
 .pill{background:var(--brand-soft);border:0;border-radius:6px;padding:10px 12px;width:100%;outline:none}
 .pill::placeholder{color:#b9b0a6}
 .pill.big{font-size:24px;font-weight:600;font-variant-numeric:tabular-nums}
-.date-pill{position:relative;display:flex;align-items:center;justify-content:space-between;white-space:nowrap;font-size:15px;gap:4px;padding-inline:10px}
-.date-pill span:first-child{overflow:hidden;text-overflow:ellipsis}
+.date-pill{position:relative;display:flex;align-items:center;white-space:nowrap;font-size:15px;gap:2px;padding:0}
+.date-pill .dtxt{flex:1;min-width:0;display:flex;align-items:center;justify-content:center;gap:6px}
+.date-pill .dtxt span:first-child{overflow:hidden;text-overflow:ellipsis}
 .date-pill input{position:absolute;inset:0;opacity:0;width:100%;cursor:pointer}
+.date-pill .arrow{position:relative;z-index:1}
+.amt{position:relative}
+.amt .pill{padding-right:34px}
+.amt .unit{position:absolute;right:12px;top:50%;transform:translateY(-50%);pointer-events:none}
 .arrow{width:30px;height:40px;font-size:22px;color:var(--muted);flex:none}
 .unit{color:var(--muted);font-size:18px;flex:none}
 .sec-title{padding:14px 16px 8px;font-size:15px;color:var(--text);background:var(--card)}
@@ -164,6 +169,8 @@ input,select{font:inherit;color:inherit}
 .frow>label{width:104px;flex:none;color:var(--muted);font-size:15px;line-height:1.25}
 .frow .fv{flex:1;min-width:0;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .frow .fv .pill{flex:1;min-width:0}.frow .fv .u{color:var(--muted);text-decoration:underline}
+.form .frow{gap:10px}
+.form .frow>label{width:64px;color:var(--text);font-size:16px}
 .fxdel{display:block;margin:6px 20px 0 auto;padding:8px 6px;color:var(--danger);font-size:17px;font-weight:600}
 .fxr .s{white-space:normal;line-height:1.3}.fxr .t{font-weight:500}.fxr .a{font-size:15px;font-weight:600}.fxr .a.out{color:var(--out)}.fxr .a.in{color:var(--in)}
 .cdh{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:2px 0 4px}.cdh b{font-size:20px;font-weight:700}
@@ -406,11 +413,10 @@ function renderInput(){
   <div class="tabs"><button data-act="type" data-v="out" class="${type==="out"?"on":""}">Chi tiêu</button><button data-act="type" data-v="in" class="${type==="in"?"on":""}">Thu nhập</button></div>
   ${ed?`<div class="editing-bar">Đang sửa khoản ${ed.type==="out"?"chi":"thu"} ngày ${dm(ed.date)}</div>`:""}
   <div class="form">
-    <div class="frow"><label>Ngày</label><button class="arrow" data-act="dprev" aria-label="Hôm trước">‹</button>
-      <div class="grow pill date-pill"><span>${dmy(ui.date)}</span><span style="color:var(--brand)">📅</span><input type="date" id="f-date" value="${ui.date}" aria-label="Chọn ngày"></div>
-      <button class="arrow" data-act="dnext" aria-label="Hôm sau">›</button></div>
+    <div class="frow"><label>Ngày</label>
+      <div class="grow pill date-pill"><button class="arrow" data-act="dprev" aria-label="Hôm trước">‹</button><span class="dtxt"><span>${dmy(ui.date)}</span><span style="color:var(--brand)">📅</span></span><input type="date" id="f-date" value="${ui.date}" aria-label="Chọn ngày"><button class="arrow" data-act="dnext" aria-label="Hôm sau">›</button></div></div>
     <div class="frow"><label for="f-note">Ghi chú</label><div class="grow"><input class="pill" id="f-note" placeholder="Thêm ghi chú" maxlength="80"></div></div>
-    <div class="frow"><label for="f-amt">${type==="out"?"Tiền chi":"Tiền thu"}</label><div class="grow"><input class="pill big" id="f-amt" inputmode="numeric" placeholder="0" autocomplete="off"></div><span class="unit">₫</span></div>
+    <div class="frow"><label for="f-amt">${type==="out"?"Tiền chi":"Tiền thu"}</label><div class="grow amt"><input class="pill big" id="f-amt" inputmode="numeric" placeholder="0" autocomplete="off"><span class="unit">₫</span></div></div>
   </div>
   <div class="sec-title">Danh mục</div>
   <div class="cgrid">${cats.map(c=>`<button class="ctile ${ui.catSel[type]===c.id?"on":""}" data-act="cat" data-v="${c.id}"><span class="e">${c.e}</span><span class="n">${esc(c.n)}</span></button>`).join("")}
