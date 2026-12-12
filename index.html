@@ -1231,7 +1231,8 @@ const actions={
     confirmSheet("Xuất / sao lưu dữ liệu",`<p>Một file CSV duy nhất, dùng để <b>sao lưu và khôi phục ở cả app Kakeibo lẫn app này</b> (giao dịch, danh mục, khoản định kỳ, số dư ban đầu). Phần riêng của app này (cài đặt, ngân sách, biểu tượng danh mục) nằm ở cuối file.</p>
       <p class="sub">• Khi khôi phục trong Kakeibo, dữ liệu ở đó sẽ bị thay bằng file này, nên hãy giữ lại file sao lưu cũ của Kakeibo.<br>• Kakeibo không có chỗ cho ngân sách và khoản định kỳ hàng năm, nên chỉ khôi phục lại đầy đủ khi nhập vào app này.</p>`,"Xuất file",()=>{
       const d=new Date(),p=n=>pad(n);
-      download(`backup_kakeibo_${d.getFullYear()}_${p(d.getMonth()+1)}_${p(d.getDate())}_${p(d.getHours())}_${p(d.getMinutes())}_${p(d.getSeconds())}.csv`,kakeiboCsv(),"text/csv")})},
+      // Tên dễ đọc, ví dụ: Sao lưu Thu Chi ngày 12.12.2026 lúc 11h22.csv (khi nhập lại, app đọc theo nội dung, không phụ thuộc tên file)
+      download(`Sao lưu Thu Chi ngày ${p(d.getDate())}.${p(d.getMonth()+1)}.${d.getFullYear()} lúc ${p(d.getHours())}h${p(d.getMinutes())}.csv`,kakeiboCsv(),"text/csv")})},
   import:()=>$("#importFile").click(),
 };
 document.addEventListener("click",e=>{
