@@ -90,7 +90,7 @@ input,select{font:inherit;color:inherit}
 .cal .d.other{background:var(--alt);color:#bbb} .cal .d.other .num{color:#c8c8c8}
 .cal .d.today{background:var(--brand-soft)} .cal .d.today .num{font-weight:700}
 .cal .d.sel{outline:2px solid var(--brand);outline-offset:-2px}
-.cal .d .v{margin-top:auto;text-align:right;font-size:10.5px;font-weight:700;line-height:1.25;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden}
+.cal .d .v{margin-top:auto;text-align:right;font-size:var(--af,10.5px);font-weight:700;line-height:1.25;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden}
 .cal .d .v .i{color:var(--in);display:block} .cal .d .v .o{color:var(--out);display:block}
 .sum3{margin:14px 16px;background:var(--card);border-radius:8px;box-shadow:0 1px 4px rgba(0,0,0,.08);display:grid;grid-template-columns:1fr 1fr 1fr;padding:12px 0}
 .sum3>div{text-align:center;border-right:1px solid var(--line)} .sum3>div:last-child{border:0}
@@ -282,7 +282,7 @@ input,select{font:inherit;color:inherit}
 .mnav>button{height:34px}
 .mnav .cur{height:36px}.mnav .cur b{font-size:18px}
 .cal .wd{padding:2px 0;font-size:12.5px}
-.cal .d{min-height:46px;padding:2px 2px 2px 3px}
+.cal .d{min-height:58px;padding:2px 1px 3px 2px}
 .cal .d .num{font-size:13.5px}
 .sum3{margin:8px 16px;padding:7px 0}
 .sum3 .l{font-size:14px}.sum3 .v{font-size:15px}
@@ -564,12 +564,18 @@ function renderCal(){
   const byDay={};for(const t of list){const d=+t.date.slice(8);(byDay[d]=byDay[d]||{i:0,o:0})[t.type==="in"?"i":"o"]+=t.amount}
   const ws=+state.set.weekStart,order=ws===1?[1,2,3,4,5,6,0]:[0,1,2,3,4,5,6];
   const first=(new Date(y,m-1,1).getDay()-ws+7)%7,n=daysIn(y,m),prevN=daysIn(y,m-1),td=today(),amt=state.set.calAmt;
+  // cùng một cỡ chữ cho mọi ô: đo số dài nhất trong tháng rồi co vừa bề rộng ô (giữ nguyên số đầy đủ)
+  const strs=[];for(const k in byDay){const v=byDay[k];if(amt==="net")strs.push(mnum(v.i-v.o));else{if(amt!=="out")strs.push(mnum(v.i));if(amt!=="in")strs.push(mnum(v.o))}}
+  strs.push("0");
+  const cellW=Math.min(560,document.documentElement.clientWidth||360)/7-3.5;
+  let af=10.5;try{const cv=document.createElement("canvas").getContext("2d");cv.font="700 10px -apple-system,Roboto,Segoe UI,sans-serif";
+    const mw=Math.max(...strs.map(s=>cv.measureText(s).width));af=Math.max(7,Math.min(11,Math.floor(10*cellW/mw*.96*10)/10))}catch(e){}
   let cells="";
   const firstTx=state.tx.reduce((a,t)=>t.date<a?t.date:a,"9999-99-99");      // ngày có giao dịch đầu tiên: từ đó trở đi, ngày trống mặc định là 0
   const lt=(yy,mo,dd)=>{const t=new Date(yy,mo-1,dd);return lunarTag(t.getFullYear(),t.getMonth()+1,t.getDate())};
   for(let k=0;k<first;k++)cells+=`<div class="d other"><span class="num">${prevN-first+k+1}</span>${lt(y,m-1,prevN-first+k+1)}</div>`;
   for(let d=1;d<=n;d++){const ds=`${ui.month}-${pad(d)}`,wd=new Date(y,m-1,d).getDay(),v=byDay[d];let vh="";
-    const cs=(cls,n)=>{const s=mnum(n);return `<span class="${cls}" style="font-size:${fitFont(s,46,10.5)}px">${s}</span>`};
+    const cs=(cls,n)=>{const s=mnum(n);return `<span class="${cls}">${s}</span>`};
     if(v){if(amt==="net"){const x=v.i-v.o;vh=cs(x<0?"o":"i",x)}
       else{if((amt==="both"||amt==="in")&&v.i)vh+=cs("i",v.i);if((amt==="both"||amt==="out")&&v.o)vh+=cs("o",v.o)}}
     else if(ds<=td&&ds>=firstTx)vh=cs(amt==="in"||amt==="net"?"i":"o",0);
@@ -580,7 +586,7 @@ function renderCal(){
   $("#v-cal").innerHTML=`
   <div class="top"><h1>Lịch</h1>${wxChip()}<button class="act" data-act="go-input" aria-label="Thêm">＋</button></div>
   ${monthNav()}
-  <div class="cal">${order.map(w=>`<div class="wd ${w===6?"sat":w===0?"sun":""}">${WD[w]}</div>`).join("")}${cells}</div>
+  <div class="cal" style="--af:${af}px">${order.map(w=>`<div class="wd ${w===6?"sat":w===0?"sun":""}">${WD[w]}</div>`).join("")}${cells}</div>
   <div class="sum3"><div><div class="l">Thu nhập</div><div class="v in">${money(i)}</div></div>
     <div><div class="l">Chi tiêu</div><div class="v out">${money(o)}</div></div>
     <div><div class="l">Tổng</div><div class="v ${i-o<0?"out":"in"}">${money(i-o)}</div></div></div>
