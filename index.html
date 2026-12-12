@@ -962,6 +962,8 @@ const csvCell=v=>`"${String(v==null?"":v).replace(/"/g,'""')}"`;
 const toCsv=rows=>"﻿"+rows.map(r=>r.map(csvCell).join(",")).join("\r\n")+"\r\n";
 const sortedTx=list=>list.slice().sort((a,b)=>a.date.localeCompare(b.date)||a.id-b.id);
 // Xuất đúng định dạng file sao lưu của app Kakeibo (xuống dòng LF, không BOM, chữ trong ngoặc kép, các phần cách nhau 1 dòng trống)
+// Biểu tượng + màu Kakeibo của các danh mục quen thuộc (lấy từ file sao lưu thật của Kakeibo), dùng khi app chưa nhớ biểu tượng gốc của danh mục đó
+const KK_ICONS={"out|shopee+daily fee":["category1","1638A7"],"out|tien dien nuoc mang":["categoryDefault8","00C7FF"],"out|khac( phi)":["category43","B1B1B1"],"out|di lai xang xe co":["categoryDefault4","F98BBE"],"out|tien dong ho":["category97","FFC1AE"],"out|tra gop, tien lai bank":["category94","007AA4"],"out|bo me chau ( gia dinh )":["category91","4FD800"],"out|foodfeee":["category4","FFE666"],"out|fee my home":["category117","66B0FF"],"out|hieu hi om de":["category61","A9673C"],"out|le tet":["category16","FF2E00"],"out|future -😭😭😭":["category83","FF4950"],"out|giai tri, game":["category11","FF548F"],"in|future 🤤🤤":["category95","FF0000"],"out|suc khoe, drug":["category111","4EB46A"],"out|cat toc":["category133","F3F3F3"],"in|lai bank":["category132","007AA4"],"out|quy khoa,phi khoa":["category13","FFB27F"],"out|du lich":["category2","42D2C1"],"out|vay-no":["categoryDefault16","B1B1B1"],"in|cuoi":["category14","00C7FF"],"out|wedding":["category14","FFE666"],"in|wife ☹":["category43","FFE666"],"out|baby":["category37","F98BBE"],"out|tiet kiem":["categoryDefault15","0000C8"],"out|hsbcc":["category14","FFE666"],"out|clash of clan":["category3","FFE666"],"out|an uong":["categoryDefault0","F264FF"],"out|quan ao":["categoryDefault2","FF8D8D"],"out|phi giao luu":["categoryDefault7","61E396"],"out|learning":["categoryDefault5","66FFFF"],"out|tien nha tro":["categoryDefault10","5614AD"],"in|tien luong":["categoryDefault11","4EB46A"],"in|tien phu cap":["categoryDefault12","FFB27F"],"in|tien thuong<le-tet>":["categoryDefault13","FF2E00"],"in|thu nhap phu":["categoryDefault14","00C7FF"],"in|hoan tien":["categoryDefault16","F98BBE"],"out|chi tieu hang ngay":["categoryDefault1","00B547"],"out|💰💰💰💰💰":["categoryDefault14","FF54A8"],"out|y te":["categoryDefault6","61E396"],"out|giao duc":["categoryDefault5","FF4950"],"out|tien dien":["categoryDefault8","26D3FF"],"out|di lai":["categoryDefault4","AA693E"],"out|phi lien lac":["categoryDefault9","505050"],"out|tien nha":["categoryDefault10","F992C2"],"in|dtpm":["categoryDefault11","00B547"],"in|ns":["categoryDefault12","FD8104"],"in|tien thuong":["categoryDefault13","FF4950"],"in|dau tu":["categoryDefault15","42D2C1"],"in|thu nhap tam thoi":["categoryDefault16","F992C2"]};
 // withApp=true: thêm phần riêng của app này ở cuối (file sao lưu đầy đủ); false: file Kakeibo thuần để nhập vào app Kakeibo
 function kakeiboCsv(withApp){
   const kk=state.kk||{},meta=kk.cats||{};
@@ -976,8 +978,8 @@ function kakeiboCsv(withApp){
   let maxId=0,maxIdx=0;for(const m of Object.values(meta)){maxId=Math.max(maxId,m.id||0);maxIdx=Math.max(maxIdx,m.index||0)}
   const catRows=[],catId={};
   const addCat=(type,name)=>{const key=type+"|"+fold(name);if(catId[key]!=null)return catId[key];
-    const m=meta[key],id=m?m.id:++maxId;
-    catRows.push([id,q(name),q(m?m.icon:"category43"),q(m?m.color:"B1B1B1"),type==="in"?1:0,m?m.index:++maxIdx,m?m.accountingId:accId,m?m.originId:0]);
+    const m=meta[key],fb=KK_ICONS[key],id=m?m.id:++maxId;
+    catRows.push([id,q(name),q(m?m.icon:fb?fb[0]:"category43"),q(m?m.color:fb?fb[1]:"B1B1B1"),type==="in"?1:0,m?m.index:++maxIdx,m?m.accountingId:accId,m?m.originId:0]);
     return catId[key]=id};
   for(const ty of["out","in"])for(const c of state.cats[ty])addCat(ty,c.n);
   const txs=sortedTx(state.tx);
@@ -1266,14 +1268,10 @@ const actions={
   theme:()=>{ui.thSel=state.theme;openPage("theme")},"th-prev":()=>thGo(-1),"th-next":()=>thGo(1),
   "th-done":()=>{state.theme=ui.thSel;save();applyTheme();closePage();render();toast("Đã áp dụng màu "+THEMES[state.theme][0])},wipe:wipeSheet,
   backup(){
-    confirmSheet("Xuất / sao lưu dữ liệu",`<p>Mỗi lần xuất sẽ lưu <b>2 file CSV</b> vào thư mục Tải xuống:</p>
-      <p>• <b>Sao lưu Thu Chi ngày … lúc ….csv</b>: đầy đủ của app này (giao dịch, danh mục và biểu tượng, khoản định kỳ, ngân sách, cài đặt, màu). Dùng để khôi phục vào app này.<br>• <b>backup_kakeibo_….csv</b>: đúng định dạng Kakeibo thuần, chỉ có giao dịch, danh mục, khoản định kỳ và số dư ban đầu. Dùng để nhập vào app Kakeibo.</p>
-      <p class="sub">• Khi khôi phục trong Kakeibo, dữ liệu ở đó sẽ bị thay bằng file này, nên hãy giữ lại file sao lưu cũ của Kakeibo.<br>• Kakeibo không có chỗ cho ngân sách và khoản định kỳ hàng năm, nên chúng chỉ có trong file Sao lưu Thu Chi.<br>• Mục Khôi phục / nhập của app này đọc được cả hai loại file.</p>`,"Xuất 2 file",()=>{
+    confirmSheet("Xuất / sao lưu dữ liệu",`<p>Lưu <b>1 file CSV</b> vào thư mục Tải xuống, có tên như <b>Sao lưu Thu Chi ngày 12.12.2026 lúc 11h25.csv</b>. File chứa toàn bộ dữ liệu của app này: giao dịch, danh mục và biểu tượng, khoản định kỳ, ngân sách, cài đặt và màu chủ đề.</p>
+      <p class="sub">Để khôi phục, vào Khác → Khôi phục / nhập rồi chọn file này. Mục Khôi phục / nhập cũng đọc được file sao lưu cũ và file của app Kakeibo.</p>`,"Xuất file",()=>{
       const d=new Date(),p=n=>pad(n);
-      const nameApp=`Sao lưu Thu Chi ngày ${p(d.getDate())}.${p(d.getMonth()+1)}.${d.getFullYear()} lúc ${p(d.getHours())}h${p(d.getMinutes())}.csv`;
-      const nameKk=`backup_kakeibo_${d.getFullYear()}_${p(d.getMonth()+1)}_${p(d.getDate())}_${p(d.getHours())}_${p(d.getMinutes())}_${p(d.getSeconds())}.csv`;
-      const a=download(nameApp,kakeiboCsv(true),"text/csv",true),b=download(nameKk,kakeiboCsv(false),"text/csv",true);
-      if(a!==false&&b!==false)toast("Đã lưu 2 file vào Tải xuống")})},
+      download(`Sao lưu Thu Chi ngày ${p(d.getDate())}.${p(d.getMonth()+1)}.${d.getFullYear()} lúc ${p(d.getHours())}h${p(d.getMinutes())}.csv`,kakeiboCsv(true),"text/csv")})},
   import:()=>$("#importFile").click(),
 };
 document.addEventListener("click",e=>{
