@@ -237,6 +237,8 @@ input,select{font:inherit;color:inherit}
 .cat-edit .e{font-size:24px;width:32px;text-align:center}
 .cat-edit .n{flex:1}
 .cat-edit button{color:var(--danger);padding:4px 8px}
+.cat-edit button.ed{color:var(--brand)}
+.cat-edit.editing{background:var(--brand-soft)}
 .emoji-pick{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
 .emoji-pick button{font-size:24px;width:42px;height:42px;border-radius:8px;border:1px solid var(--line)}
 .emoji-pick button.on{border:2px solid var(--brand);background:var(--brand-soft)}
@@ -771,26 +773,36 @@ function budgetSheet(key){
     bg.querySelector("[data-s=clear]").onclick=()=>{delete state.budgets[key];save();closeSheet();render()}})}
 
 function catsSheet(type){
-  let pick=EMOJIS[0];
-  const draw=bg=>{bg.querySelector(".body").innerHTML=`
+  let pick=EMOJIS[0],editId=null;
+  const draw=bg=>{
+    const ed=editId?state.cats[type].find(c=>c.id===editId):null;if(editId&&!ed)editId=null;
+    const emojis=ed&&!EMOJIS.includes(ed.e)?[ed.e,...EMOJIS]:EMOJIS;      // icon hiện tại luôn có trong bảng chọn
+    bg.querySelector(".body").innerHTML=`
     <div class="chips" style="margin-bottom:6px"><button class="chip ${type==="out"?"on":""}" data-ct="out">Chi tiêu</button><button class="chip ${type==="in"?"on":""}" data-ct="in">Thu nhập</button></div>
-    ${state.cats[type].map(c=>`<div class="cat-edit"><span class="e">${c.e}</span><span class="n">${esc(c.n)}</span><button data-del="${c.id}" aria-label="Xóa ${esc(c.n)}">Xóa</button></div>`).join("")}
-    <h3 style="padding:16px 0 4px">Thêm danh mục mới</h3>
-    <div class="emoji-pick">${EMOJIS.map(e=>`<button data-emo="${e}" class="${e===pick?"on":""}">${e}</button>`).join("")}</div>
+    ${state.cats[type].map(c=>`<div class="cat-edit ${c.id===editId?"editing":""}"><span class="e">${c.e}</span><span class="n">${esc(c.n)}</span><button class="ed" data-edit-cat="${c.id}" aria-label="Sửa ${esc(c.n)}">Sửa</button><button data-del="${c.id}" aria-label="Xóa ${esc(c.n)}">Xóa</button></div>`).join("")}
+    <h3 style="padding:16px 0 4px">${ed?"Sửa danh mục":"Thêm danh mục mới"}</h3>
+    <div class="emoji-pick">${emojis.map(e=>`<button data-emo="${e}" class="${e===pick?"on":""}">${e}</button>`).join("")}</div>
     <input class="pill" id="c-name" placeholder="Tên danh mục, vd: Sữa cho bé" maxlength="30">
-    <div class="row2"><button data-s="close">Xong</button><button class="pri" data-s="add">Thêm</button></div>`;
-    bg.querySelectorAll("[data-ct]").forEach(b=>b.onclick=()=>{type=b.dataset.ct;draw(bg)});
+    <div class="row2"><button data-s="close">${ed?"Hủy sửa":"Xong"}</button><button class="pri" data-s="add">${ed?"Lưu":"Thêm"}</button></div>`;
+    const nameIn=bg.querySelector("#c-name");if(ed)nameIn.value=ed.n;
+    bg.querySelectorAll("[data-ct]").forEach(b=>b.onclick=()=>{type=b.dataset.ct;editId=null;pick=EMOJIS[0];draw(bg)});
     bg.querySelectorAll("[data-emo]").forEach(b=>b.onclick=()=>{pick=b.dataset.emo;bg.querySelectorAll("[data-emo]").forEach(x=>x.classList.toggle("on",x===b))});
+    bg.querySelectorAll("[data-edit-cat]").forEach(b=>b.onclick=()=>{const c=state.cats[type].find(x=>x.id===b.dataset.editCat);if(!c)return;
+      editId=c.id;pick=c.e;draw(bg);const i=bg.querySelector("#c-name");i.scrollIntoView({block:"center"});i.focus()});
     bg.querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>{
       if(state.cats[type].length<=1){toast("Cần giữ ít nhất 1 danh mục");return}
       if(!b.dataset.ok){b.dataset.ok=1;b.textContent="Chắc chắn?";return}
+      if(editId===b.dataset.del)editId=null;
       state.cats[type]=state.cats[type].filter(c=>c.id!==b.dataset.del);save();draw(bg);render()});
-    bg.querySelector("[data-s=add]").onclick=()=>{const n=bg.querySelector("#c-name").value.trim();if(!n){toast("Nhập tên danh mục");return}
-      if(state.cats[type].some(c=>fold(c.n)===fold(n))){toast("Đã có danh mục này");return}
+    bg.querySelector("[data-s=add]").onclick=()=>{const n=nameIn.value.trim();if(!n){toast("Nhập tên danh mục");return}
+      if(state.cats[type].some(c=>fold(c.n)===fold(n)&&c.id!==editId)){toast("Đã có danh mục này");return}
+      if(ed){                                   // đổi tên / icon: giao dịch, ngân sách gắn theo mã danh mục nên giữ nguyên
+        const oldKey=type+"|"+fold(ed.n),newKey=type+"|"+fold(n);
+        if(state.kk&&state.kk.cats&&oldKey!==newKey&&state.kk.cats[oldKey]&&!state.kk.cats[newKey]){state.kk.cats[newKey]=state.kk.cats[oldKey];delete state.kk.cats[oldKey]}   // giữ mã danh mục Kakeibo khi xuất
+        ed.n=n;ed.e=pick;editId=null;pick=EMOJIS[0];save();draw(bg);render();toast("Đã lưu "+n);return}
       state.cats[type].push({id:newId(),e:pick,n});save();draw(bg);render();toast("Đã thêm "+n)};
-    bg.querySelector("[data-s=close]").onclick=closeSheet};
+    bg.querySelector("[data-s=close]").onclick=()=>{if(editId){editId=null;pick=EMOJIS[0];draw(bg)}else closeSheet()}};
   sheet("Danh mục","",draw)}
-
 function catDetailSheet(id,prefix,type){
   prefix=prefix||"";
   const list=txOf(prefix).filter(t=>t.cat===id&&t.type===type).sort((a,b)=>b.date.localeCompare(a.date));
