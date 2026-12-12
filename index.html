@@ -230,6 +230,20 @@ input,select{font:inherit;color:inherit}
 .sheet .row2 .dng{background:var(--danger);color:#fff;border-color:var(--danger)}
 .sheet .fl{display:block;font-size:13px;color:var(--muted);margin:14px 0 5px}
 .sheet .pair{display:flex;gap:10px}
+.cdwrap{background:var(--card);padding:26px 0 8px}
+.cdchart{position:relative;margin:0 16px 0 54px;height:190px}
+.cdg{position:absolute;left:0;right:0;border-top:1px solid var(--line)}
+.cdg span{position:absolute;right:calc(100% + 6px);top:0;transform:translateY(-50%);font-size:11px;color:var(--muted);white-space:nowrap}
+.cdbars{position:absolute;inset:0;display:flex;align-items:stretch;gap:6px}
+.cdb{flex:1;position:relative;display:flex;align-items:flex-end;justify-content:center;min-width:0}
+.cdb i{display:block;width:70%;background:var(--col);opacity:.38;border-radius:3px 3px 0 0;min-height:0}
+.cdb.on i{opacity:1}
+.cdb em{position:absolute;left:50%;transform:translateX(-50%);font-style:normal;font-size:11px;font-weight:600;color:var(--colk);white-space:nowrap}
+.cdchart.dense .cdbars{gap:2px}.cdchart.dense .cdb i{width:80%}.cdchart.dense .cdb em{font-size:8.5px;letter-spacing:-.3px}
+.cdxl{display:flex;gap:6px;margin:6px 16px 0 54px}
+.cdxl span{flex:1;text-align:center;font-size:12.5px;color:var(--muted);min-width:0}.cdxl span.on{color:var(--text);font-weight:700}
+.cdxl.dense{gap:2px}.cdxl.dense span{font-size:10.5px}
+.txi .nt{font-weight:400;font-size:14px;color:var(--muted);margin-left:6px}
 .thbar{display:flex;align-items:center;justify-content:space-between;padding:6px 8px}
 .thbar button{width:52px;height:52px;font-size:30px;color:var(--text)}
 .thbar .tn{font-size:19px;font-weight:700;color:var(--ink);text-align:center;flex:1}
@@ -666,7 +680,8 @@ const PAGES={
   rall:{title:"Báo cáo toàn kỳ",body:rallBody},
   rallcat:{title:"Báo cáo danh mục toàn kỳ",body:rallcatBody},
   rbal:{title:"Báo cáo thay đổi số dư",body:rbalBody},
-  theme:{title:"Thay đổi màu chủ đề",body:themeBody}
+  theme:{title:"Thay đổi màu chủ đề",body:themeBody},
+  catdetail:{title:cdTitle,body:cdBody}
 };
 function openPage(id){ui.stack.push(id);renderPage();$("#page").scrollTop=0}
 function closePage(){ui.stack.pop();renderPage()}
@@ -875,28 +890,45 @@ function catsSheet(type){
       state.cats[type].push({id:newId(),e:pick,n});save();draw(bg);render();toast("Đã thêm "+n)};
     bg.querySelector("[data-s=close]").onclick=()=>{if(editId){editId=null;pick=EMOJIS[0];draw(bg)}else closeSheet()}};
   sheet("Danh mục","",draw)}
-function catDetailSheet(id,prefix,type){
-  prefix=prefix||"";
-  const list=txOf(prefix).filter(t=>t.cat===id&&t.type===type).sort((a,b)=>b.date.localeCompare(a.date));
-  const c=cat(id),total=list.reduce((s,t)=>s+t.amount,0);
-  const txRows=l=>l.map(t=>`<button class="txi" data-edit="${t.id}"><span class="mid"><div class="t" style="font-weight:500">${dm(t.date)}</div>${t.note?`<div class="s">${esc(t.note)}</div>`:""}</span><span class="a ${t.type}">${money(t.amount)}</span></button>`).join("");
-  const wire=bg=>bg.querySelectorAll("[data-edit]").forEach(b=>b.onclick=()=>{closeSheet();startEdit(+b.dataset.edit)});
-  if(prefix.length>=7){sheet(`${c.e} ${c.n} · ${money(total)}`,`<div style="margin:0 -20px">${txRows(list)}</div>`,wire);return}   // xem theo tháng: ít dòng nên liệt kê từng khoản
-  // xem theo năm / toàn kỳ: chỉ hiện từng tháng (hoặc từng năm), chạm vào để xem các khoản trong đó
-  let keys=[];
-  if(prefix.length===4)for(let m=1;m<=12;m++)keys.push(`${prefix}-${pad(m)}`);
-  else{const ys=list.map(t=>+t.date.slice(0,4));if(ys.length)for(let y=Math.min(...ys);y<=Math.max(...ys);y++)keys.push(String(y))}
-  const sum={},cnt={};for(const t of list)for(const k of keys)if(t.date.startsWith(k)){sum[k]=(sum[k]||0)+t.amount;cnt[k]=(cnt[k]||0)+1}
-  const mx=Math.max(1,...keys.map(k=>sum[k]||0)),nz=keys.filter(k=>sum[k]).length;
-  const label=k=>k.length===4?"Năm "+k:"Tháng "+(+k.slice(5));
-  const rows=keys.map(k=>{const v=sum[k]||0;
-    return `<div class="cm ${v?"":"zero"}"><button class="cmb" data-k="${k}" ${v?"":"disabled"}><span class="n">${label(k)}</span><span class="bar"><i class="${type}" style="width:${v?Math.max(3,v/mx*100):0}%"></i></span><span class="v">${v?mnum(v)+"₫":"0"}</span></button>
-      <div class="cmx" hidden data-x="${k}">${txRows(list.filter(t=>t.date.startsWith(k)))}</div></div>`}).join("");
-  sheet(`${c.e} ${c.n}`,`<div class="cdh"><span>${prefix.length===4?"Cả năm "+prefix:"Toàn kỳ"}</span><b>${money(total)}</b></div>
-    <div class="cdh sm"><span>Trung bình mỗi ${prefix.length===4?"tháng":"năm"} có phát sinh</span><b>${money(nz?total/nz:0)}</b></div>
-    <div style="margin:6px -20px 0">${rows}</div>`,bg=>{
-    wire(bg);bg.querySelectorAll(".cmb").forEach(b=>b.onclick=()=>{const x=bg.querySelector(`[data-x="${b.dataset.k}"]`);x.hidden=!x.hidden;b.classList.toggle("open",!x.hidden)})})}
-
+/* ===== Chi tiết một danh mục: biểu đồ cột + danh sách giao dịch ===== */
+// 5482000 -> "5,5tr", 850000 -> "850k", 2300000000 -> "2,3tỷ"
+function shortMoney(v){const f=(x,u)=>(Math.round(x*10)/10).toString().replace(".",",")+u;
+  return v>=1e9?f(v/1e9,"tỷ"):v>=1e6?f(v/1e6,"tr"):v>=1e3?f(v/1e3,"k"):String(Math.round(v))}
+function cdKeys(){const{prefix,id,type}=ui.cd;
+  if(prefix.length>=7){const k=[];for(let i=5;i>=0;i--)k.push(shiftMonth(prefix,-i));return k}     // 6 tháng gần nhất, kết thúc ở tháng đang xem
+  if(prefix.length===4)return[...Array(12)].map((_,m)=>`${prefix}-${pad(m+1)}`);
+  const ys=state.tx.filter(t=>t.cat===id&&t.type===type).map(t=>+t.date.slice(0,4));if(!ys.length)return[];
+  const hi=Math.max(...ys),lo=Math.max(Math.min(...ys),hi-11),k=[];for(let y=lo;y<=hi;y++)k.push(String(y));return k}
+const cdSum=(k)=>state.tx.filter(t=>t.cat===ui.cd.id&&t.type===ui.cd.type&&t.date.startsWith(k)).reduce((s,t)=>s+t.amount,0);
+function cdSel(){const p=ui.cd.prefix;return p.length>=7?(ui.cd.sel||p):p}
+function cdTitle(){const c=cat(ui.cd.id),p=ui.cd.prefix,s=cdSel();
+  const suf=p.length>=7?`T${+s.slice(5)}${s.slice(0,4)!==p.slice(0,4)?"/"+s.slice(0,4):""}`:p.length===4?p:"Toàn kỳ";
+  return `${c.e} ${c.n} (${suf}) ${money(cdSum(s))}`}
+function cdBody(){
+  const{id,type,prefix,col}=ui.cd,keys=cdKeys(),c=cat(id),sel=cdSel(),month=prefix.length>=7;
+  if(!keys.length)return `<div class="empty">Chưa có giao dịch nào</div>`;
+  const vals=keys.map(cdSum),mx=Math.max(...vals,1),e=Math.pow(10,Math.floor(Math.log10(mx/3))),r=mx/3/e;
+  const step=([1,2,2.5,3,4,5,6,8,10].find(x=>x>=r-1e-9)||10)*e,top=step*3;
+  const lab=k=>k.length===4?k:"T"+(+k.slice(5)),dense=keys.length>8;
+  const grid=[0,1,2,3].map(k=>`<div class="cdg" style="bottom:${k/3*100}%"><span>${k?shortMoney(step*k):"0"}</span></div>`).join("");
+  const bars=keys.map((k,i)=>{const v=vals[i],h=v/top*100;
+    return `<button class="cdb ${month?(k===sel?"on":""):"on"}" ${month?`data-act="cd-sel" data-v="${k}"`:"tabindex=\"-1\""}><i style="height:${h}%"></i>${v?`<em style="bottom:calc(${h}% + 3px)">${shortMoney(v)}</em>`:""}</button>`}).join("");
+  const xl=keys.map(k=>`<span class="${month&&k===sel?"on":""}">${lab(k)}</span>`).join("");
+  let list;
+  if(month){
+    const l=state.tx.filter(t=>t.cat===id&&t.type===type&&t.date.startsWith(sel)).sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id);
+    const by={};for(const t of l)(by[t.date]=by[t.date]||[]).push(t);
+    list=l.length?Object.keys(by).sort().reverse().map(d=>{const s=by[d].reduce((a,t)=>a+t.amount,0);
+      return `<div class="dayh"><span>${dm(d)}</span><span class="${type==="out"?"out":"in"}">${type==="out"?"-":""}${money(s)}</span></div>`+by[d].map(t=>`<button class="txi" data-act="edit" data-v="${t.id}"><span class="e">${c.e}</span><span class="mid"><div class="t">${esc(c.n)}${t.note?` <span class="nt">${esc(t.note)}</span>`:""}</div></span><span class="a">${money(t.amount)}</span></button>`).join("")}).join(""):`<div class="empty">Không có giao dịch trong tháng này</div>`}
+  else{
+    const mxr=Math.max(1,...vals),row=(k,i)=>{const v=vals[i];
+      return `<div class="cm ${v?"":"zero"}"><button class="cmb" ${v?`data-act="cd-x" data-v="${k}"`:"disabled"}><span class="n">${k.length===4?"Năm "+k:"Tháng "+(+k.slice(5))}</span><span class="bar"><i class="${type}" style="width:${v?Math.max(3,v/mxr*100):0}%"></i></span><span class="v">${v?mnum(v)+"₫":"0"}</span></button>
+        <div class="cmx" hidden data-x="${k}">${state.tx.filter(t=>t.cat===id&&t.type===type&&t.date.startsWith(k)).sort((a,b)=>b.date.localeCompare(a.date)).map(t=>`<button class="txi" data-act="edit" data-v="${t.id}"><span class="mid"><div class="t" style="font-weight:500">${dm(t.date)}</div>${t.note?`<div class="s">${esc(t.note)}</div>`:""}</span><span class="a ${t.type}">${money(t.amount)}</span></button>`).join("")}</div></div>`};
+    list=`<div class="sub" style="padding:8px 16px">Chạm vào một ${prefix.length===4?"tháng":"năm"} để xem các khoản</div>`+keys.map(row).join("")}
+  return `<div class="cdwrap" style="--col:${col};--colk:${darkHex(col,.7)}">
+    <div class="cdchart${dense?" dense":""}">${grid}<div class="cdbars">${bars}</div></div>
+    <div class="cdxl${dense?" dense":""}">${xl}</div></div>
+  <div class="menu-gap"></div>${list}`}
 function themeSheet(){
   sheet("Màu chủ đề",`<div class="swatches">${THEMES.map((t,k)=>`<button class="swb ${k===state.theme?"on":""}" data-k="${k}" aria-label="${t[0]}"><span class="swatch" style="background:${t[1]}"></span>${t[0]}</button>`).join("")}</div><div style="height:8px"></div>`,
     bg=>bg.querySelectorAll("[data-k]").forEach(b=>b.onclick=()=>{state.theme=+b.dataset.k;save();applyTheme();closeSheet();render()}))}
@@ -1210,7 +1242,9 @@ const actions={
   rmode(v){ui.rMode=v;render()},
   rtype(v){ui.rType=v;render()},
   ptype(v){ui.pType=v;render()},
-  "cat-detail":(v,b)=>catDetailSheet(v,b.dataset.p,b.dataset.t),
+  "cat-detail":(v,b)=>{const p=b.dataset.p||"",ty=b.dataset.t,it=catItems(txOf(p),ty).find(x=>x.id===v);ui.cd={id:v,type:ty,prefix:p,sel:null,col:it?it.color:PALETTE[0]};openPage("catdetail")},
+  "cd-sel":v=>{ui.cd.sel=v;renderPage()},
+  "cd-x":(v)=>{const x=document.querySelector(`#page [data-x="${v}"]`);if(!x)return;x.hidden=!x.hidden;x.previousElementSibling.classList.toggle("open",!x.hidden)},
   "set-budget":v=>budgetSheet(v),
   "open-page":v=>{if(["ry","rycat","rbal"].includes(v))ui.year=ui.month.slice(0,4);openPage(v)},
   "page-back":closePage,
