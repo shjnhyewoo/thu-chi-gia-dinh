@@ -86,6 +86,28 @@ public class MainActivity extends Activity {
         });
     }
 
+    private boolean isNight() {
+        return (getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
+                == android.content.res.Configuration.UI_MODE_NIGHT_YES;
+    }
+
+    private void pushTheme() {
+        web.evaluateJavascript("window.onSystemTheme&&window.onSystemTheme(" + isNight() + ")", null);
+    }
+
+    /** Điện thoại bật/tắt chế độ tối (hoặc đến giờ tự động đổi) khi app đang mở: báo cho trang web đổi giao diện ngay. */
+    @Override
+    public void onConfigurationChanged(android.content.res.Configuration c) {
+        super.onConfigurationChanged(c);
+        pushTheme();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        pushTheme();
+    }
+
     @Override
     protected void onSaveInstanceState(Bundle out) {
         super.onSaveInstanceState(out);
@@ -210,6 +232,12 @@ public class MainActivity extends Activity {
 
     /** Cho trang web lưu file xuất (JSON/CSV) vào thư mục Tải xuống của điện thoại. */
     class Bridge {
+
+        /** Điện thoại đang ở chế độ tối? (WebView với giao diện app sáng không tự báo đúng nên hỏi thẳng Android) */
+        @JavascriptInterface
+        public boolean isNight() {
+            return MainActivity.this.isNight();
+        }
 
         @JavascriptInterface
         public String version() {

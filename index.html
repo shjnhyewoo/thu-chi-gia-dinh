@@ -297,7 +297,17 @@ input,select{font:inherit;color:inherit}
 .donut-wrap{padding:8px 0 4px}
 .donut-wrap svg{width:200px;height:200px;max-width:54vw;max-height:54vw}
 .lrow{padding:9px 16px}
-</style>
+/* Giao diện tối */
+html.dark .cal .d.other .lu,html.dark .cal .d.other .num{color:#5a5a5a} html.dark .cal .d.other{color:#5a5a5a}
+html.dark .pill::placeholder{color:#707070}
+html.dark .editing-bar{background:#3a3320;color:#e6c65c}
+html.dark .sw{background:#555} html.dark .sw::after{background:#e8e8e8}
+html.dark .nbar{color:#9a9a9a}
+html.dark .ptop{background:var(--card);color:var(--ink);box-shadow:0 1px 0 var(--line)} html.dark .ptop-act{color:var(--ink)}
+html.dark .sheet-bg{background:rgba(0,0,0,.6)}
+html.dark .toast{background:rgba(60,60,60,.96)}
+html.dark .sum3,html.dark .rcard{box-shadow:none}
+html.dark .nav{border-top:1px solid var(--line)}</style>
 </head>
 <body>
 <div class="app" id="app">
@@ -334,13 +344,14 @@ const THEMES=[["Cam","#e8822e"],["Xanh ngọc","#0f8f80"],["Xanh dương","#2f7e
   ["Nâu","#8d6244"],["San hô","#f06b5b"],["Xanh mint","#2bb38a"],["Chàm","#4a55c2"],["Xám xanh","#5b7083"],["Đen than","#3b3b3b"]];
 const PALETTE=["#e8822e","#3d8fd1","#4caf50","#d9487a","#8e6bd9","#f2b632","#26a69a","#ef5350","#7b8794","#a1887f","#5c6bc0","#9ccc65","#ff8a65","#4dd0e1"];
 const EMOJIS="🍚🍜☕🧺🛒👕👟💄🥂🎬🎮✈️💊🏥📚🎓💡💧🔥🛵🚗⛽📱💻🏠🔧🎁💳🐶👶🧸💼💰🎉📈🧧🪙🏪💵📦❤️".match(/\p{Extended_Pictographic}️?/gu);
-const DEFSET={continuous:true,calAmt:"both",weekStart:1,chartOrder:"amount",startTab:"input",defType:"out",showOpening:true};
+const DEFSET={continuous:true,calAmt:"both",weekStart:1,chartOrder:"amount",startTab:"input",defType:"out",showOpening:true,appearance:"system"};
 const OPTS={
   calAmt:["Số tiền trên Lịch",[["both","Thu nhập và Chi phí"],["out","Chỉ chi phí"],["in","Chỉ thu nhập"],["net","Chênh lệch thu chi"]]],
   weekStart:["Thứ bắt đầu của lịch",[["1","Thứ hai"],["0","Chủ nhật"]]],
   chartOrder:["Thứ tự hiển thị của đồ thị",[["amount","Thứ tự tiền"],["cat","Thứ tự danh mục"]]],
   startTab:["Tab sẽ mở khi khởi động",[["input","Nhập vào"],["cal","Lịch"],["report","Báo cáo"],["budget","Ngân sách"]]],
-  defType:["Loại nhập mặc định",[["out","Chi tiêu"],["in","Thu nhập"]]]
+  defType:["Loại nhập mặc định",[["out","Chi tiêu"],["in","Thu nhập"]]],
+  appearance:["Giao diện sáng / tối",[["system","Theo hệ thống"],["light","Sáng"],["dark","Tối"]]]
 };
 const optLabel=k=>(OPTS[k][1].find(([v])=>String(v)===String(state.set[k]))||[0,""])[1];
 
@@ -388,15 +399,30 @@ const mixHex=(h,r)=>{const n=parseInt(h.slice(1),16);return "#"+[n>>16&255,n>>8&
 const lumOf=h=>{const n=parseInt(h.slice(1),16);return [n>>16&255,n>>8&255,n&255].map(v=>{v/=255;return v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4)}).reduce((a,v,i)=>a+v*[.2126,.7152,.0722][i],0)};
 const darkHex=(h,r)=>{const n=parseInt(h.slice(1),16);return "#"+[n>>16&255,n>>8&255,n&255].map(v=>Math.round(v*r).toString(16).padStart(2,"0")).join("")};
 // Bộ biến màu của một chủ đề: nền/thẻ/đường kẻ pha từ màu chính; --ink = màu chữ đậm cùng tông; --on = chữ trên nền màu chính (trắng, hoặc tối nếu màu chính quá sáng)
-function themeVars(b){const card=mixHex(b,.07);
+const DARKMQ=window.matchMedia?matchMedia("(prefers-color-scheme: dark)"):null;
+let sysDark=null;   // chế độ tối của điện thoại do Android báo (ưu tiên hơn matchMedia)
+const sysIsDark=()=>{if(sysDark!==null)return sysDark;try{if(window.AndroidBridge&&AndroidBridge.isNight)return !!AndroidBridge.isNight()}catch(e){}return !!(DARKMQ&&DARKMQ.matches)};
+const isDark=()=>{const a=(state.set&&state.set.appearance)||"system";return a==="dark"||(a!=="light"&&sysIsDark())};
+window.onSystemTheme=v=>{sysDark=!!v;if(((state.set&&state.set.appearance)||"system")==="system"){applyTheme();try{render()}catch(e){}}};
+const tintHex=(b,r,base)=>{const n=parseInt(b.slice(1),16),m=parseInt(base.slice(1),16);return "#"+[16,8,0].map(s=>Math.round((m>>s&255)*(1-r)+(n>>s&255)*r).toString(16).padStart(2,"0")).join("")};
+const liftHex=(h,minL)=>{let t=0,c=h;while(lumOf(c)<minL&&t<1){t+=.05;c=mixHex(h,1-t)}return c};
+function themeVars(b){
+  if(isDark()){const br=liftHex(b,.3);
+    return {"--brand":br,"--brand-soft":tintHex(b,.3,"#1b1b1b"),"--card":tintHex(b,.1,"#1c1c1c"),"--bg":tintHex(b,.08,"#101010"),"--line":tintHex(b,.22,"#343434"),"--alt":tintHex(b,.12,"#232323"),"--dayh":tintHex(b,.2,"#262626"),
+      "--ink":mixHex(liftHex(b,.5),.65),"--on":darkHex(b,.16),"--text":"#ececec","--muted":"#a3a3a3","--in":"#5aa9e6","--out":"#f08a62","--danger":"#ff6b6b","--ok":"#5cc47a"}}
+  const card=mixHex(b,.07);
   return {"--brand":b,"--brand-soft":mixHex(b,.17),"--card":card,"--bg":mixHex(b,.15),"--line":mixHex(b,.24),"--alt":mixHex(b,.11),"--dayh":mixHex(b,.2),
     "--ink":darkHex(b,.58),"--on":1.05/(lumOf(b)+.05)>=2.6?"#fff":darkHex(b,.25)}}
 function setBars(c){if(window.AndroidBridge&&AndroidBridge.setBars)try{AndroidBridge.setBars(c)}catch(e){}}
-function applyTheme(){const t=THEMES[state.theme]||THEMES[0],v=themeVars(t[1]),s=document.documentElement.style;
+const LIGHTX=["--text","--muted","--in","--out","--danger","--ok"];
+function applyTheme(){const t=THEMES[state.theme]||THEMES[0],v=themeVars(t[1]),d=isDark(),s=document.documentElement.style;
   for(const k in v)s.setProperty(k,v[k]);
+  if(!d)for(const k of LIGHTX)s.removeProperty(k);
+  document.documentElement.classList.toggle("dark",d);s.colorScheme=d?"dark":"light";
   const m=document.querySelector("meta[name=theme-color]");if(m)m.content=v["--card"];
   syncBars()}
-function syncBars(){try{const id=ui.stack[ui.stack.length-1],t=THEMES[id==="theme"?ui.thSel:state.theme]||THEMES[0],v=themeVars(t[1]);setBars(id?v["--brand"]:v["--card"])}catch(e){}}
+function syncBars(){try{const id=ui.stack[ui.stack.length-1],t=THEMES[id==="theme"?ui.thSel:state.theme]||THEMES[0],v=themeVars(t[1]);setBars(id&&!isDark()?v["--brand"]:v["--card"])}catch(e){}}
+if(DARKMQ){const ch=()=>{if(((state.set&&state.set.appearance)||"system")==="system"){applyTheme();try{render()}catch(e){}}};DARKMQ.addEventListener?DARKMQ.addEventListener("change",ch):DARKMQ.addListener(ch)}
 const newId=()=>"c"+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 
 /* ============ trạng thái giao diện ============ */
@@ -488,8 +514,8 @@ function donut(items,total,type){
   const segs=items.map(it=>{const len=it.v/total*C;const s=`<circle r="${r}" cx="100" cy="100" fill="none" stroke="${it.color}" stroke-width="34" stroke-dasharray="${len} ${C-len}" stroke-dashoffset="${-acc}" transform="rotate(-90 100 100)"/>`;acc+=len;return s}).join("");
   return `<svg viewBox="0 0 200 200" role="img" aria-label="Biểu đồ tỷ lệ theo danh mục">
     ${total?segs:`<circle r="${r}" cx="100" cy="100" fill="none" stroke="var(--line)" stroke-width="34"/>`}
-    <text x="100" y="96" text-anchor="middle" font-size="12" fill="#8a8a8a">${type==="out"?"Tổng chi":"Tổng thu"}</text>
-    <text x="100" y="117" text-anchor="middle" font-size="${fitFont(mnum(total),98,15)}" font-weight="700" fill="#2b2b2b">${mnum(total)}</text></svg>`}
+    <text x="100" y="96" text-anchor="middle" font-size="12" fill="var(--muted)">${type==="out"?"Tổng chi":"Tổng thu"}</text>
+    <text x="100" y="117" text-anchor="middle" font-size="${fitFont(mnum(total),98,15)}" font-weight="700" fill="var(--text)">${mnum(total)}</text></svg>`}
 function catBlock(list,type,prefix,avgN){
   const items=catItems(list,type),total=items.reduce((s,i)=>s+i.v,0);
   return `<div class="donut-wrap">${donut(items,total,type)}</div>
@@ -728,6 +754,7 @@ function settingsBody(){const s=state.set;
   <div class="menu-gap"></div>
   ${R("📌","Tab sẽ mở khi khởi động",optLabel("startTab"),"set-opt","startTab")}
   ${R("📍","Loại nhập mặc định",optLabel("defType"),"set-opt","defType")}
+  ${R("🌓","Giao diện sáng / tối",optLabel("appearance"),"set-opt","appearance")}
   <div class="foot-note">Nhập liên tục: sau khi nhập xong, app giữ nguyên màn hình và đặt con trỏ vào ô số tiền để nhập tiếp. Tắt đi, app sẽ chuyển sang tab Lịch.</div>
   <div class="menu-gap"></div>
   ${R("🗑️","Xóa toàn bộ dữ liệu","","wipe").replace('class="mrow"','class="mrow danger"')}`}
@@ -826,7 +853,7 @@ function rbalBody(){
   const path=ends.map((v,k)=>`${k?"L":"M"}${X(k).toFixed(1)},${Y(v).toFixed(1)}`).join("");
   const area=path+`L${X(ends.length-1).toFixed(1)},${z.toFixed(1)}L${X(0).toFixed(1)},${z.toFixed(1)}Z`;
   const chart=`<div class="balchart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Biểu đồ số dư cuối tháng">
-    <line x1="${P}" x2="${W-P}" y1="${z.toFixed(1)}" y2="${z.toFixed(1)}" stroke="#ccc" stroke-dasharray="3 3"/>
+    <line x1="${P}" x2="${W-P}" y1="${z.toFixed(1)}" y2="${z.toFixed(1)}" stroke="var(--muted)" stroke-opacity=".6" stroke-dasharray="3 3"/>
     <path d="${area}" fill="var(--brand)" opacity=".13"/><path d="${path}" fill="none" stroke="var(--brand)" stroke-width="2.2" stroke-linejoin="round"/>
     ${ends.map((v,k)=>`<circle cx="${X(k).toFixed(1)}" cy="${Y(v).toFixed(1)}" r="3" fill="var(--brand)"/>`).join("")}</svg>
     <div class="axis">${[...Array(12)].map((_,k)=>`<span>T${k+1}</span>`).join("")}</div></div>`;
@@ -1255,7 +1282,7 @@ const actions={
   "open-page":v=>{if(["ry","rycat","rbal"].includes(v))ui.year=ui.month.slice(0,4);openPage(v)},
   "page-back":closePage,
   toggle(k){state.set[k]=!state.set[k];save();render()},
-  "set-opt"(k){const[t,o]=OPTS[k];choiceSheet(t,o,state.set[k],val=>{state.set[k]=k==="weekStart"?+val:val;save();render()})},
+  "set-opt"(k){const[t,o]=OPTS[k];choiceSheet(t,o,state.set[k],val=>{state.set[k]=k==="weekStart"?+val:val;save();if(k==="appearance")applyTheme();render()})},
   opening:openingSheet,
   upd:updateSheet,
   "fixed-add":()=>fixedForm(null),
