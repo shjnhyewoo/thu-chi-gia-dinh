@@ -45,8 +45,10 @@ jobs:
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           VERSION_CODE: ${{ github.run_number }}
         run: |
-          # Bản 2.0 bắt đầu từ lần chạy số 16 (v2.0.0); các bản sau tăng dần v2.0.1, v2.0.2...
-          export VERSION_NAME="2.0.$(( ${{ github.run_number }} - 16 ))"
+          # Quy tắc số bản: 2.0.0-2.0.5 (lần chạy 16-21), rồi 2.1.0-2.1.5 (22-27), rồi 3.0.0 trở đi (28+)
+          N=$(( ${{ github.run_number }} - 16 ))
+          if [ $N -le 5 ]; then V="2.0.$N"; elif [ $N -le 11 ]; then V="2.1.$((N-6))"; else V="3.0.$((N-12))"; fi
+          export VERSION_NAME="$V"
           gradle assembleRelease --no-daemon
 
       - name: Đổi tên file
@@ -62,7 +64,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           COMMIT_MSG: ${{ github.event.head_commit.message }}
         run: |
-          TAG="v2.0.$(( ${{ github.run_number }} - 16 ))"
+          N=$(( ${{ github.run_number }} - 16 ))
+          if [ $N -le 5 ]; then V="2.0.$N"; elif [ $N -le 11 ]; then V="2.1.$((N-6))"; else V="3.0.$((N-12))"; fi
+          TAG="v$V"
           SUBJ=$(printf '%s' "$COMMIT_MSG" | head -n1)
           [ -z "$SUBJ" ] && SUBJ="Cập nhật ứng dụng"
           gh release create "$TAG" ThuChiGiaDinh.apk \
