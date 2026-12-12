@@ -597,7 +597,6 @@ function renderMore(){
   ${R("📥","Khôi phục / nhập từ file CSV","","import")}
   <div class="menu-gap"></div>
   ${hasApp?R("⬆️","Cập nhật ứng dụng",ui.updNew?`<b style="color:var(--brand)">Có bản mới ${esc(ui.updNew)}</b>`:"Phiên bản "+esc(appVer()),"upd")+`<div class="menu-gap"></div>`:""}
-  ${R("🗑️","Xóa toàn bộ dữ liệu","","wipe").replace('class="mrow"','class="mrow danger"')}
   <div class="foot-note">Thu Chi Gia Đình · Dữ liệu chỉ lưu trên thiết bị này, app chỉ dùng mạng khi kiểm tra cập nhật.<br>Nên sao lưu CSV định kỳ mỗi tháng.</div>
   <input type="file" id="importFile" accept=".csv,.json,text/csv,application/json,text/plain" hidden>`;
   $("#importFile").addEventListener("change",async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;
@@ -643,7 +642,9 @@ function settingsBody(){const s=state.set;
   <div class="menu-gap"></div>
   ${R("📌","Tab sẽ mở khi khởi động",optLabel("startTab"),"set-opt","startTab")}
   ${R("📍","Loại nhập mặc định",optLabel("defType"),"set-opt","defType")}
-  <div class="foot-note">Nhập liên tục: sau khi nhập xong, app giữ nguyên màn hình và đặt con trỏ vào ô số tiền để nhập tiếp. Tắt đi, app sẽ chuyển sang tab Lịch.</div>`}
+  <div class="foot-note">Nhập liên tục: sau khi nhập xong, app giữ nguyên màn hình và đặt con trỏ vào ô số tiền để nhập tiếp. Tắt đi, app sẽ chuyển sang tab Lịch.</div>
+  <div class="menu-gap"></div>
+  ${R("🗑️","Xóa toàn bộ dữ liệu","","wipe").replace('class="mrow"','class="mrow danger"')}`}
 
 // danh sách: nhóm đang chạy (không kết thúc, rồi kết thúc muộn nhất trước) → khoảng cách → nhóm đã kết thúc (mới kết thúc trước)
 function fixedBody(){
@@ -844,9 +845,15 @@ function openingSheet(){
   sheet("Số dư ban đầu","",draw)}
 
 function wipeSheet(){
-  confirmSheet("Xóa toàn bộ dữ liệu?",`<p>Toàn bộ ${state.tx.length} giao dịch, ngân sách, khoản định kỳ và danh mục sẽ bị xóa khỏi máy này và <b>không thể khôi phục</b> nếu bạn chưa sao lưu.</p>`,"Xóa hết",()=>{
-    state=freshState(state.theme);normalize();save();ui.stack=[];render();renderPage();toast("Đã xóa toàn bộ dữ liệu")},true)}
-
+  // Hai bước để tránh xóa nhầm: đọc cảnh báo → gõ chữ XÓA mới bấm được nút xóa
+  confirmSheet("Xóa toàn bộ dữ liệu?",`<p>Toàn bộ ${state.tx.length} giao dịch, ngân sách, khoản định kỳ và danh mục sẽ bị xóa khỏi máy này và <b>không thể khôi phục</b> nếu bạn chưa sao lưu.</p><p class="sub">Nên bấm Hủy rồi vào Khác → Xuất / sao lưu dữ liệu trước.</p>`,"Tiếp tục",()=>{
+    sheet("Xác nhận lần cuối",`<p>Gõ chữ <b>XÓA</b> vào ô dưới để xác nhận xóa sạch dữ liệu.</p><input class="pill" id="wipe-word" placeholder="Gõ XÓA" autocomplete="off">
+      <div class="row2"><button data-s="c">Hủy</button><button class="dng" data-s="ok" disabled style="opacity:.4">Xóa hết</button></div>`,bg=>{
+      const inp=bg.querySelector("#wipe-word"),ok=bg.querySelector("[data-s=ok]");inp.focus();
+      inp.addEventListener("input",()=>{const m=fold(inp.value)==="xoa";ok.disabled=!m;ok.style.opacity=m?1:.4});
+      bg.querySelector("[data-s=c]").onclick=closeSheet;
+      ok.onclick=()=>{if(fold(inp.value)!=="xoa")return;closeSheet();
+        state=freshState(state.theme);normalize();save();ui.stack=[];render();renderPage();toast("Đã xóa toàn bộ dữ liệu")}})},true)}
 /* ============ CSV: xuất / sao lưu / khôi phục ============ */
 const csvCell=v=>`"${String(v==null?"":v).replace(/"/g,'""')}"`;
 const toCsv=rows=>"﻿"+rows.map(r=>r.map(csvCell).join(",")).join("\r\n")+"\r\n";
