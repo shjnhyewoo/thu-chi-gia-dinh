@@ -1022,11 +1022,12 @@ function appExtra(){
   const budgets=Object.entries(state.budgets).filter(([k])=>k==="__total"||state.cats.out.some(c=>c.id===k))
     .map(([k,v])=>({n:k==="__total"?"__total":cat(k).n,a:v}));
   const yearly=state.fixed.filter(f=>f.freq==="year").map(f=>({id:f.id,t:f.type,n:cat(f.cat).n,a:f.amount,note:f.note||"",day:f.day,month:f.month,active:f.active!==false,from:f.from,end:f.end||"",off:f.off||0,gen:f.gen||[]}));
-  return JSON.stringify({v:1,set:state.set,theme:state.theme,cats,budgets,yearly})}
+  return JSON.stringify({v:1,set:state.set,theme:state.theme,cats,budgets,yearly,kk:state.kk||null})}
 function applyExtra(x){
   if(!x||typeof x!=="object")return;
   if(x.set&&typeof x.set==="object")state.set={...DEFSET,...x.set};
   if(Number.isInteger(x.theme))state.theme=x.theme;
+  if(x.kk&&x.kk.cats)state.kk=x.kk;      // mã, biểu tượng, màu danh mục gốc của Kakeibo
   for(const c of x.cats||[]){const o=(state.cats[c.t]||[]).find(k=>fold(k.n)===fold(c.n));if(o&&c.e)o.e=c.e}
   for(const b of x.budgets||[]){if(!b.a)continue;if(b.n==="__total")state.budgets.__total=b.a;else state.budgets[findCat("out",b.n).id]=b.a}
   for(const f of x.yearly||[]){if(state.fixed.some(k=>k.id===f.id))continue;
@@ -1163,11 +1164,13 @@ function importKakeibo(text){
   const kkCats={};
   for(const r of (S.CATEGORIES||[]).slice(1)){const g=n=>r[cx(n)];
     kkCats[(g("type")==="1"?"in":"out")+"|"+fold(g("name"))]={id:+g("id"),icon:g("icon"),color:g("color"),index:+g("index"),accountingId:g("accountingid"),originId:g("originid")}}
-  const kk={cats:kkCats,
+  const kk={cats:{...((state.kk&&state.kk.cats)||{}),...kkCats},
     v:2,zeros,fixed:(S.FIXED_COST_SETTINGS||[]).length>1?{header:S.FIXED_COST_SETTINGS[0],rows:S.FIXED_COST_SETTINGS.slice(1)}:null,
     account:(S.ACCOUNT_BOOKINGS||[]).length>1?{header:S.ACCOUNT_BOOKINGS[0],row:S.ACCOUNT_BOOKINGS[1]}:null};
   const acc=(S.ACCOUNT_BOOKINGS||[[],[]]),AH=acc[0].map(fold),initial=acc[1]?numS(acc[1][AH.indexOf("initialbalance")]):0;
-  if(!items.length&&!plan.changed&&!fixed.some(f=>!state.fixed.some(x=>x.id===f.id&&x.end===f.end&&x.from===f.from))){toast(`Không có gì mới để nhập (${dup} dòng đã có sẵn, danh mục đã giống file)`);return}
+  if(!items.length&&!plan.changed&&!fixed.some(f=>!state.fixed.some(x=>x.id===f.id&&x.end===f.end&&x.from===f.from))){
+    if(Object.keys(kkCats).length&&JSON.stringify(kk.cats)!==JSON.stringify((state.kk&&state.kk.cats)||{})){state.kk=Object.assign({},state.kk||{},kk,{cats:kk.cats});save();toast("Đã cập nhật biểu tượng và màu danh mục theo file");return}
+    toast(`Không có gì mới để nhập (${dup} dòng đã có sẵn, danh mục đã giống file)`);return}
   confirmSheet("Nhập từ file Kakeibo?",`<p>${items.length?`Sẽ <b>thêm ${items.length.toLocaleString("vi-VN")}</b> giao dịch (${nOut.toLocaleString("vi-VN")} chi, ${nIn.toLocaleString("vi-VN")} thu) từ năm ${minY} đến ${maxY} vào dữ liệu hiện tại.`:"Không có giao dịch mới để thêm."}</p>
     <p class="sub">${plan.changed?`• <b>Thay toàn bộ danh mục</b> bằng danh mục của file (${plan.nc.out.length} chi tiêu, ${plan.nc.in.length} thu nhập, giữ thứ tự trong file).${plan.kept.length?` Giữ lại ${plan.kept.length} danh mục cũ vì đang có giao dịch dùng: ${esc(plan.kept.join(", "))}.`:""}<br>`:""}${fixed.length?`• Nhập <b>${fixed.length}</b> khoản chi phí cố định / định kỳ (cả khoản đã kết thúc), xem trong Khác → Cài đặt cơ bản.<br>`:""}${zero?`• ${zero} dòng có số tiền 0 (ngày không chi) không cần nhập: app tự hiện 0 cho ngày trống, và vẫn ghi lại khi xuất sang Kakeibo.<br>`:""}${dup?`• Bỏ qua ${dup} dòng đã có sẵn.<br>`:""}${initial&&!state.opening?`• Số dư ban đầu: ${money(initial)}.<br>`:""}${extra?"• Khôi phục cả cài đặt, giao diện, biểu tượng danh mục, ngân sách và khoản định kỳ hàng năm của app này.":"• Ngân sách trong file Kakeibo không được nhập."}</p>`,"Nhập",()=>{
     applyCatPlan(plan);
