@@ -962,7 +962,8 @@ const csvCell=v=>`"${String(v==null?"":v).replace(/"/g,'""')}"`;
 const toCsv=rows=>"﻿"+rows.map(r=>r.map(csvCell).join(",")).join("\r\n")+"\r\n";
 const sortedTx=list=>list.slice().sort((a,b)=>a.date.localeCompare(b.date)||a.id-b.id);
 // Xuất đúng định dạng file sao lưu của app Kakeibo (xuống dòng LF, không BOM, chữ trong ngoặc kép, các phần cách nhau 1 dòng trống)
-function kakeiboCsv(){
+// withApp=true: thêm phần riêng của app này ở cuối (file sao lưu đầy đủ); false: file Kakeibo thuần để nhập vào app Kakeibo
+function kakeiboCsv(withApp){
   const kk=state.kk||{},meta=kk.cats||{};
   const q=s=>`"${String(s==null?"":s).replace(/"/g,'""')}"`;
   const slash=d=>{const[y,m,dd]=d.split("-");return `${y}/${+m}/${+dd}`};
@@ -1012,8 +1013,8 @@ function kakeiboCsv(){
     "#CATEGORIES","id,name,icon,color,type,index,accountingId,originId",...catRows.map(r=>r.join(",")),"",
     "#FIXED_COST_SETTINGS",fxHeader.join(","),...fxOk.map(r=>r.map((v,i)=>i===3?q(v):v).join(",")),"",
     "#ACCOUNT_BOOKINGS",acc.header.join(","),accRow.map((v,i)=>i===1?q(v):v).join(","),"",
-    "#BUDGET_SETTINGS","id,isForThisMonth,time,amount,tempCategoryId,accountingId","",
-    "#THUCHI_APP","data",q(appExtra())].join("\n")+"\n"}
+    "#BUDGET_SETTINGS","id,isForThisMonth,time,amount,tempCategoryId,accountingId",
+    ...(withApp?["","#THUCHI_APP","data",q(appExtra())]:[])].join("\n")+"\n"}
 // Phần riêng của app này (Kakeibo không có chỗ chứa): cài đặt, giao diện, biểu tượng danh mục, ngân sách, khoản định kỳ hàng năm.
 // Nằm ở cuối file, một phần riêng; app Kakeibo chỉ đọc các phần của nó.
 function appExtra(){
@@ -1201,8 +1202,8 @@ function restoreFull(rows){
     ui.stack=[];ui.type=state.set.defType;ui.catSel={out:null,in:null};render();toast(`Đã khôi phục ${state.tx.length} giao dịch`)
   }catch(err){state=old;toast("Khôi phục thất bại, dữ liệu cũ vẫn được giữ nguyên")}}
 
-function download(name,text,type){
-  if(window.AndroidBridge){toast(AndroidBridge.saveFile(name,type,text));return}
+function download(name,text,type,quiet){
+  if(window.AndroidBridge){const r=String(AndroidBridge.saveFile(name,type,text));if(!quiet||/^Lỗi/.test(r))toast(r);return !/^Lỗi/.test(r)}
   const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([text],{type:type+";charset=utf-8"}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
 
 /* ============ hành động ============ */
@@ -1262,11 +1263,14 @@ const actions={
   theme:()=>{ui.thSel=state.theme;openPage("theme")},"th-prev":()=>thGo(-1),"th-next":()=>thGo(1),
   "th-done":()=>{state.theme=ui.thSel;save();applyTheme();closePage();render();toast("Đã áp dụng màu "+THEMES[state.theme][0])},wipe:wipeSheet,
   backup(){
-    confirmSheet("Xuất / sao lưu dữ liệu",`<p>Một file CSV duy nhất, dùng để <b>sao lưu và khôi phục ở cả app Kakeibo lẫn app này</b> (giao dịch, danh mục, khoản định kỳ, số dư ban đầu). Phần riêng của app này (cài đặt, ngân sách, biểu tượng danh mục) nằm ở cuối file.</p>
-      <p class="sub">• Khi khôi phục trong Kakeibo, dữ liệu ở đó sẽ bị thay bằng file này, nên hãy giữ lại file sao lưu cũ của Kakeibo.<br>• Kakeibo không có chỗ cho ngân sách và khoản định kỳ hàng năm, nên chỉ khôi phục lại đầy đủ khi nhập vào app này.</p>`,"Xuất file",()=>{
+    confirmSheet("Xuất / sao lưu dữ liệu",`<p>Mỗi lần xuất sẽ lưu <b>2 file CSV</b> vào thư mục Tải xuống:</p>
+      <p>• <b>Sao lưu Thu Chi ngày … lúc ….csv</b>: đầy đủ của app này (giao dịch, danh mục và biểu tượng, khoản định kỳ, ngân sách, cài đặt, màu). Dùng để khôi phục vào app này.<br>• <b>backup_kakeibo_….csv</b>: đúng định dạng Kakeibo thuần, chỉ có giao dịch, danh mục, khoản định kỳ và số dư ban đầu. Dùng để nhập vào app Kakeibo.</p>
+      <p class="sub">• Khi khôi phục trong Kakeibo, dữ liệu ở đó sẽ bị thay bằng file này, nên hãy giữ lại file sao lưu cũ của Kakeibo.<br>• Kakeibo không có chỗ cho ngân sách và khoản định kỳ hàng năm, nên chúng chỉ có trong file Sao lưu Thu Chi.<br>• Mục Khôi phục / nhập của app này đọc được cả hai loại file.</p>`,"Xuất 2 file",()=>{
       const d=new Date(),p=n=>pad(n);
-      // Tên dễ đọc, ví dụ: Sao lưu Thu Chi ngày 12.12.2026 lúc 11h22.csv (khi nhập lại, app đọc theo nội dung, không phụ thuộc tên file)
-      download(`Sao lưu Thu Chi ngày ${p(d.getDate())}.${p(d.getMonth()+1)}.${d.getFullYear()} lúc ${p(d.getHours())}h${p(d.getMinutes())}.csv`,kakeiboCsv(),"text/csv")})},
+      const nameApp=`Sao lưu Thu Chi ngày ${p(d.getDate())}.${p(d.getMonth()+1)}.${d.getFullYear()} lúc ${p(d.getHours())}h${p(d.getMinutes())}.csv`;
+      const nameKk=`backup_kakeibo_${d.getFullYear()}_${p(d.getMonth()+1)}_${p(d.getDate())}_${p(d.getHours())}_${p(d.getMinutes())}_${p(d.getSeconds())}.csv`;
+      const a=download(nameApp,kakeiboCsv(true),"text/csv",true),b=download(nameKk,kakeiboCsv(false),"text/csv",true);
+      if(a!==false&&b!==false)toast("Đã lưu 2 file vào Tải xuống")})},
   import:()=>$("#importFile").click(),
 };
 document.addEventListener("click",e=>{
