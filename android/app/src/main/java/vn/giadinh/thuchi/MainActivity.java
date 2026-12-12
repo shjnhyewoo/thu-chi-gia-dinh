@@ -225,12 +225,14 @@ public class MainActivity extends Activity {
         public void setBars(String hex) {
             try {
                 final int color = android.graphics.Color.parseColor(hex);
+                // Nền sáng -> icon tối; nền đậm -> icon trắng
+                final boolean light = androidx.core.graphics.ColorUtils.calculateLuminance(color) > 0.4;
                 runOnUiThread(() -> {
                     getWindow().setStatusBarColor(color);
                     getWindow().setNavigationBarColor(color);
-                    web.setSystemUiVisibility(web.getSystemUiVisibility()
-                            | android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
-                            | android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+                    int f = web.getSystemUiVisibility();
+                    int bits = android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+                    web.setSystemUiVisibility(light ? (f | bits) : (f & ~bits));
                 });
             } catch (Exception ignored) { }
         }
