@@ -229,6 +229,7 @@ input,select{font:inherit;color:inherit}
 .cdchart.dense .cdbars{gap:2px}.cdchart.dense .cdb i{width:80%}.cdchart.dense .cdb em{font-size:8.5px;letter-spacing:-.3px}
 .cdxl{display:flex;gap:6px;margin:6px 16px 0 54px}
 .cdxl span{flex:1;text-align:center;font-size:12.5px;color:var(--muted);min-width:0}.cdxl span.on{color:var(--text);font-weight:700}
+.cdavg{margin:10px 16px 12px;text-align:center;font-size:15px;color:var(--muted)}.cdavg b{color:var(--text);font-variant-numeric:tabular-nums}
 .cdxl.dense{gap:2px}.cdxl.dense span{font-size:10.5px}
 .txi .nt{font-weight:400;font-size:14px;color:var(--muted);margin-left:6px}
 .thbar{display:flex;align-items:center;justify-content:space-between;padding:6px 8px}
@@ -891,8 +892,7 @@ function catsSheet(type){
 function shortMoney(v){const f=(x,u)=>(Math.round(x*10)/10).toString().replace(".",",")+u;
   return v>=1e9?f(v/1e9,"tỷ"):v>=1e6?f(v/1e6,"tr"):v>=1e3?f(v/1e3,"k"):String(Math.round(v))}
 function cdKeys(){const{prefix,id,type}=ui.cd;
-  if(prefix.length>=7){const k=[];for(let i=5;i>=0;i--)k.push(shiftMonth(prefix,-i));return k}     // 6 tháng gần nhất, kết thúc ở tháng đang xem
-  if(prefix.length===4)return[...Array(12)].map((_,m)=>`${prefix}-${pad(m+1)}`);
+  if(prefix.length>=4)return[...Array(12)].map((_,m)=>`${prefix.slice(0,4)}-${pad(m+1)}`);
   const ys=state.tx.filter(t=>t.cat===id&&t.type===type).map(t=>+t.date.slice(0,4));if(!ys.length)return[];
   const hi=Math.max(...ys),lo=Math.max(Math.min(...ys),hi-11),k=[];for(let y=lo;y<=hi;y++)k.push(String(y));return k}
 const cdSum=(k)=>state.tx.filter(t=>t.cat===ui.cd.id&&t.type===ui.cd.type&&t.date.startsWith(k)).reduce((s,t)=>s+t.amount,0);
@@ -910,6 +910,14 @@ function cdBody(){
   const bars=keys.map((k,i)=>{const v=vals[i],h=v/top*100;
     return `<button class="cdb ${month?(k===sel?"on":""):"on"}" ${month?`data-act="cd-sel" data-v="${k}"`:"tabindex=\"-1\""}><i style="height:${h}%"></i>${v?`<em style="bottom:calc(${h}% + 3px)">${shortMoney(v)}</em>`:""}</button>`}).join("");
   const xl=keys.map(k=>`<span class="${month&&k===sel?"on":""}">${lab(k)}</span>`).join("");
+  // Trung bình theo số tháng đã có của năm: năm nay tính đến tháng hiện tại (mới tháng 3 thì chia 3, đủ 12 tháng thì chia 12);
+  // năm cũ tính đến tháng cuối cùng có giao dịch trong năm đó (không có thì 12). Chế độ toàn kỳ: chia theo năm.
+  let avgTxt;{
+    if(prefix.length>=4){const y=prefix.slice(0,4),cy=today().slice(0,4);
+      const last=state.tx.reduce((m,t)=>t.date.startsWith(y)?Math.max(m,+t.date.slice(5,7)):m,0);
+      const M=y===cy?+today().slice(5,7):(last||12),tot=vals.slice(0,M).reduce((a,b)=>a+b,0);
+      avgTxt=`Trung bình ${M} tháng: <b>${money(tot/M)}</b>`}
+    else avgTxt=`Trung bình/năm: <b>${money(vals.reduce((a,b)=>a+b,0)/keys.length)}</b>`}
   let list;
   if(month){
     const l=state.tx.filter(t=>t.cat===id&&t.type===type&&t.date.startsWith(sel)).sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id);
@@ -923,7 +931,8 @@ function cdBody(){
     list=`<div class="sub" style="padding:8px 16px">Chạm vào một ${prefix.length===4?"tháng":"năm"} để xem các khoản</div>`+keys.map(row).join("")}
   return `<div class="cdwrap" style="--col:${col};--colk:${darkHex(col,.7)}">
     <div class="cdchart${dense?" dense":""}">${grid}<div class="cdbars">${bars}</div></div>
-    <div class="cdxl${dense?" dense":""}">${xl}</div></div>
+    <div class="cdxl${dense?" dense":""}">${xl}</div>
+    <div class="cdavg">${avgTxt}</div></div>
   <div class="menu-gap"></div>${list}`}
 function themeSheet(){
   sheet("Màu chủ đề",`<div class="swatches">${THEMES.map((t,k)=>`<button class="swb ${k===state.theme?"on":""}" data-k="${k}" aria-label="${t[0]}"><span class="swatch" style="background:${t[1]}"></span>${t[0]}</button>`).join("")}</div><div style="height:8px"></div>`,
