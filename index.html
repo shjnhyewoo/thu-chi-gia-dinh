@@ -678,8 +678,10 @@ const PAGES={
   theme:{title:"Thay đổi màu chủ đề",body:themeBody},
   catdetail:{title:cdTitle,body:cdBody}
 };
-function openPage(id){ui.stack.push(id);renderPage();$("#page").scrollTop=0}
-function closePage(){ui.stack.pop();renderPage()}
+ui.scr=[];
+function openPage(id){const d=ui.stack.length;ui.scr[d]=d?$("#page").scrollTop:window.scrollY;ui.stack.push(id);renderPage();$("#page").scrollTop=0}
+function closePage(){ui.stack.pop();renderPage();const d=ui.stack.length,y=ui.scr[d]||0;
+  if(d)$("#page").scrollTop=y;else window.scrollTo(0,y)}
 function renderPage(){
   const el=$("#page"),id=ui.stack[ui.stack.length-1];
   if(!id){el.hidden=true;el.innerHTML="";el.removeAttribute("style");syncBars();return}
