@@ -1282,8 +1282,8 @@ const actions={
 };
 document.addEventListener("click",e=>{
   const nb=e.target.closest("[data-tab]");if(nb){if(nb.dataset.tab==="input"&&ui.tab!=="input")stopEdit();
-    if(nb.dataset.tab==="cal"){const now=Date.now();      // chạm đúp (2 lần liền, dưới nửa giây) vào tab Lịch: về tháng hiện tại
-      if(ui.tab==="cal"&&!ui.stack.length&&now-(ui.calTap||0)<500){ui.month=today().slice(0,7);ui.selDay=null;ui.calTap=0}else ui.calTap=now}
+    if(nb.dataset.tab==="cal"||nb.dataset.tab==="report"){const tb=nb.dataset.tab,now=Date.now();ui.taps=ui.taps||{};      // chạm đúp (2 lần liền, dưới nửa giây) vào tab Lịch / Báo cáo: về tháng (năm) hiện tại
+      if(ui.tab===tb&&!ui.stack.length&&now-(ui.taps[tb]||0)<500){ui.month=today().slice(0,7);ui.year=today().slice(0,4);ui.selDay=null;ui.taps[tb]=0}else ui.taps[tb]=now}
     setTab(nb.dataset.tab);return}
   const b=e.target.closest("[data-act]");if(!b||b.tagName==="INPUT")return;
   const f=actions[b.dataset.act];if(f)f(b.dataset.v,b)});
