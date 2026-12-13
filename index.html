@@ -600,7 +600,6 @@ function renderReport(){
   <div class="tabs"><button data-act="rmode" data-v="month" class="${!year?"on":""}">Hàng tháng</button><button data-act="rmode" data-v="year" class="${year?"on":""}">Hàng năm</button></div>
   ${monthNav()}
   ${sumCard(i,o,open,close)}
-  ${avgCard(st.n,st.avg,`Trung bình mỗi tháng · năm ${y}`)}
   ${year?monthBars(st.ms):""}
   ${typeTabs("rtype",ui.rType)}
   ${catBlock(list,ui.rType,prefix,year?st.n:0)}`;
