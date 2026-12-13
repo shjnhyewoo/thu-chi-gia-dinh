@@ -294,7 +294,14 @@ html.dark .ptop{background:var(--card);color:var(--ink);box-shadow:0 1px 0 var(-
 html.dark .sheet-bg{background:rgba(0,0,0,.6)}
 html.dark .toast{background:rgba(60,60,60,.96)}
 html.dark .sum3,html.dark .rcard{box-shadow:none}
-html.dark .nav{border-top:1px solid var(--line)}</style>
+html.dark .nav{border-top:1px solid var(--line)}.gone{display:none!important}
+/* Vuốt sang trái để xóa khoản nhập */
+.swr{position:relative;overflow:hidden;background:var(--danger)}
+.swr .txi{position:relative;transition:transform .18s;touch-action:pan-y}
+.swr.open .txi{transform:translateX(-92px)}
+.swdel{position:absolute;right:0;top:0;bottom:0;width:92px;background:var(--danger);color:#fff;font-size:16px;font-weight:700}
+html.dark .swdel,html.dark .swr{background:#c93636}
+</style>
 </head>
 <body>
 <div class="app" id="app">
@@ -478,9 +485,9 @@ function yearNav(){return `<div class="mnav"><button data-act="yprev" aria-label
   <div class="cur"><b>${ui.year}</b><small>(01/01 - 31/12)</small></div><button data-act="ynext" aria-label="Năm sau">›</button></div>`}
 function typeTabs(act,cur){return `<div class="tabs sub"><button data-act="${act}" data-v="out" class="${cur==="out"?"on":""}">Chi tiêu</button><button data-act="${act}" data-v="in" class="${cur==="in"?"on":""}">Thu nhập</button></div>`}
 function txRow(t){const c=cat(t.cat);const sub=[t.fixed?"🔁 Định kỳ":"",t.note].filter(Boolean).map(esc).join(" · ");
-  return `<button class="txi" data-act="edit" data-id="${t.id}" data-v="${t.id}"><span class="e">${c.e}</span>
+  return `<div class="swr"><button class="swdel" data-act="tx-del" data-v="${t.id}" aria-label="Xóa khoản này">Xóa 🗑</button><button class="txi" data-act="edit" data-id="${t.id}" data-v="${t.id}"><span class="e">${c.e}</span>
     <span class="mid"><div class="t">${esc(c.n)}</div>${sub?`<div class="s">${sub}</div>`:""}</span>
-    <span class="a ${t.type}">${t.type==="out"?"-":""}${money(t.amount)}</span></button>`}
+    <span class="a ${t.type}">${t.type==="out"?"-":""}${money(t.amount)}</span></button></div>`}
 function grouped(list){
   if(!list.length)return `<div class="empty">Chưa có giao dịch nào</div>`;
   const by={};for(const t of list)(by[t.date]=by[t.date]||[]).push(t);
@@ -512,8 +519,8 @@ function monthBars(ms){const mx=Math.max(1,...ms.flatMap(t=>[t.i,t.o]));
 /* ============ 1. Nhập vào ============ */
 function renderInput(){
   const ed=ui.editing?state.tx.find(t=>t.id===ui.editing):null;
-  const type=ui.type,cats=state.cats[type];
-  if(!cats.find(c=>c.id===ui.catSel[type]))ui.catSel[type]=cats[0]?.id||null;
+  const type=ui.type,cats=state.cats[type],hid=!ed&&!!ui.entryHidden;      // hid: vừa nhập xong, ẩn ô tiền + nút nhập để chọn danh mục khác
+  if(!hid&&!cats.find(c=>c.id===ui.catSel[type]))ui.catSel[type]=cats[0]?.id||null;
   if(!state.members.includes(ui.who))ui.who=state.members[0];
   $("#v-input").innerHTML=`
   <div class="top"><h1>${ed?"Sửa giao dịch":"Sổ thu chi"}</h1>${wxChip()}<button class="act" data-act="go-cal" aria-label="Xem lịch">🗓️</button></div>
@@ -525,12 +532,12 @@ function renderInput(){
     <div class="frow note-row ${noteIsOpen()?"open":""}"><label for="f-note" data-act="note-toggle">Ghi chú</label>
       <div class="grow"><button class="pill nbar" data-act="note-toggle" aria-label="Mở ô ghi chú"><span class="nprev">Thêm ghi chú</span><span class="chev">›</span></button>
         <div class="nopen"><input class="pill" id="f-note" placeholder="Thêm ghi chú" maxlength="80"><button class="nclose" data-act="note-toggle" aria-label="Thu gọn ghi chú">⌃</button></div></div></div>
-    <div class="frow"><label for="f-amt">${type==="out"?"Tiền chi":"Tiền thu"}</label><div class="grow amt"><input class="pill big" id="f-amt" inputmode="numeric" placeholder="0" autocomplete="off"><span class="unit">₫</span></div></div>
+    <div class="frow ${hid?"gone":""}"><label for="f-amt">${type==="out"?"Tiền chi":"Tiền thu"}</label><div class="grow amt"><input class="pill big" id="f-amt" inputmode="numeric" placeholder="0" autocomplete="off"><span class="unit">₫</span></div></div>
   </div>
   <div class="sec-title">Danh mục</div>
-  <div class="cgrid">${cats.map(c=>`<button class="ctile ${ui.catSel[type]===c.id?"on":""}" data-act="cat" data-v="${c.id}"><span class="e">${c.e}</span><span class="n">${esc(c.n)}</span></button>`).join("")}
+  <div class="cgrid">${cats.map(c=>`<button class="ctile ${!hid&&ui.catSel[type]===c.id?"on":""}" data-act="cat" data-v="${c.id}"><span class="e">${c.e}</span><span class="n">${esc(c.n)}</span></button>`).join("")}
     <button class="ctile" data-act="edit-cats" data-v="${type}"><span class="e">✏️</span><span class="n">Chỉnh sửa</span></button></div>
-  <button class="submit" data-act="submit">${ed?"Lưu thay đổi":type==="out"?"Nhập khoản chi":"Nhập khoản thu"}</button>
+  <button class="submit ${hid?"gone":""}" data-act="submit">${ed?"Lưu thay đổi":type==="out"?"Nhập khoản chi":"Nhập khoản thu"}</button>
   ${ed?`<button class="submit del" data-act="del-tx">Xóa giao dịch này</button><button class="submit ghost" data-act="cancel-edit">Hủy</button>`:""}`;
   if(ed){$("#f-note").value=ed.note||"";$("#f-amt").value=ed.amount.toLocaleString("vi-VN")}
   notePrev();
@@ -1207,7 +1214,7 @@ function stopEdit(){ui.editing=null;ui.date=today();ui.noteOpen=undefined}
 const actions={
   "note-toggle"(){const open=!noteIsOpen();keepForm(()=>ui.noteOpen=open);if(open)$("#f-note").focus()},
   type:v=>keepForm(()=>ui.type=v),
-  cat:v=>keepForm(()=>ui.catSel[ui.type]=v),
+  cat:v=>{const was=ui.entryHidden;keepForm(()=>{ui.catSel[ui.type]=v;ui.entryHidden=false});if(was)$("#f-amt").focus()},
   dprev:()=>keepForm(()=>{const d=parse(ui.date);d.setDate(d.getDate()-1);ui.date=ymd(d)}),
   dnext:()=>keepForm(()=>{const d=parse(ui.date);d.setDate(d.getDate()+1);ui.date=ymd(d)}),
   submit(){
@@ -1218,10 +1225,11 @@ const actions={
     state.tx.push({id:Date.now(),...data});save();ui.month=data.date.slice(0,7);
     const msg=`Đã nhập ${data.type==="out"?"chi":"thu"} ${money(amount)} · ${cat(catId).n}`;
     ui.noteOpen=undefined;
-    if(state.set.continuous){ui.catSel[ui.type]=null;renderInput();      // về danh mục đầu, ô tiền 0, cuộn lên đầu để nhập khoản mới ngay
-      $("#f-amt").focus({preventScroll:true});window.scrollTo(0,0);document.scrollingElement&&(document.scrollingElement.scrollTop=0);$("#v-input").scrollTop=0;toast(msg)}
+    if(state.set.continuous){ui.catSel[ui.type]=null;ui.entryHidden=true;renderInput();toast(msg);      // ẩn ô nhập tiền, hiện lại khi chọn danh mục mới
+      if(document.activeElement&&document.activeElement.blur)document.activeElement.blur()}
     else{setTab("cal");toast(msg)}
   },
+  "tx-del":v=>{state.tx=state.tx.filter(t=>t.id!==+v);save();render();toast("Đã xóa khoản nhập")},
   "del-tx"(){confirmSheet("Xóa giao dịch này?","<p>Giao dịch sẽ bị xóa vĩnh viễn.</p>","Xóa",()=>{state.tx=state.tx.filter(t=>t.id!==ui.editing);save();stopEdit();setTab("cal");toast("Đã xóa")},true)},
   "cancel-edit"(){stopEdit();setTab("cal")},
   edit:v=>startEdit(+v),
@@ -1272,9 +1280,22 @@ $("#page").addEventListener("input",e=>{const k=e.target.dataset&&e.target.datas
   if(k==="amount"){const v=num(e.target.value);e.target.value=v?v.toLocaleString("vi-VN"):"";ui.fxd.amount=v}else if(k==="note")ui.fxd.note=e.target.value});
 $("#page").addEventListener("change",e=>{const k=e.target.dataset&&e.target.dataset.fxf;if(!k||!ui.fxd)return;
   if(["cat","start","end","freq","endmode","off"].includes(k)){ui.fxd[k]=k==="off"?+e.target.value:e.target.value;if(k==="endmode"||k==="freq")renderPage()}});
-document.addEventListener("visibilitychange",()=>{if(!document.hidden){const n=applyFixed();if(n){render();toast(`Đã tự ghi ${n} khoản định kỳ`)}}});
+// Vuốt một dòng khoản nhập sang trái để hiện nút Xóa; chạm chỗ khác hoặc vuốt ngược để đóng
+(()=>{let sx=0,sy=0,row=null,dx=0,mode=null,t0=0;
+  const closeAll=ex=>document.querySelectorAll(".swr.open").forEach(r=>{if(r!==ex)r.classList.remove("open")});
+  document.addEventListener("touchstart",e=>{const r=e.target.closest&&e.target.closest(".swr");if(!r){closeAll();return}closeAll(r);
+    row=r;sx=e.touches[0].clientX;sy=e.touches[0].clientY;dx=0;mode=null},{passive:true});
+  document.addEventListener("touchmove",e=>{if(!row)return;const p=e.touches[0],x=p.clientX-sx,y=p.clientY-sy;
+    if(!mode){if(Math.abs(x)<8&&Math.abs(y)<8)return;mode=Math.abs(x)>Math.abs(y)?"h":"v"}
+    if(mode!=="h")return;const base=row.classList.contains("open")?-92:0;dx=Math.max(-130,Math.min(0,base+x));
+    const f=row.querySelector(".txi");f.style.transition="none";f.style.transform=`translateX(${dx}px)`},{passive:true});
+  document.addEventListener("touchend",()=>{if(!row)return;const f=row.querySelector(".txi");f.style.transition="";f.style.transform="";
+    if(mode==="h"){row.classList.toggle("open",dx<-46);t0=Date.now()}row=null},{passive:true});
+  document.addEventListener("click",e=>{const f=e.target.closest&&e.target.closest(".swr .txi");if(!f)return;
+    const r=f.parentElement;if(Date.now()-t0<400||r.classList.contains("open")){e.stopPropagation();e.preventDefault();if(Date.now()-t0>=400)r.classList.remove("open")}},true);
+})();document.addEventListener("visibilitychange",()=>{if(!document.hidden){const n=applyFixed();if(n){render();toast(`Đã tự ghi ${n} khoản định kỳ`)}}});
 
-function setTab(t){ui.tab=t;if(ui.stack.length){ui.stack=[];renderPage()}
+function setTab(t){ui.tab=t;if(t!=="input")ui.entryHidden=false;if(ui.stack.length){ui.stack=[];renderPage()}
   document.querySelectorAll(".view").forEach(v=>v.hidden=v.id!=="v-"+t);
   document.querySelectorAll("[data-tab]").forEach(b=>b.classList.toggle("on",b.dataset.tab===t));render();window.scrollTo(0,0)}
 function render(){({input:renderInput,cal:renderCal,report:renderReport,more:renderMore})[ui.tab]();renderPage()}
