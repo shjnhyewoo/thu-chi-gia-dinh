@@ -1218,7 +1218,8 @@ const actions={
     state.tx.push({id:Date.now(),...data});save();ui.month=data.date.slice(0,7);
     const msg=`Đã nhập ${data.type==="out"?"chi":"thu"} ${money(amount)} · ${cat(catId).n}`;
     ui.noteOpen=undefined;
-    if(state.set.continuous){renderInput();$("#f-amt").focus();toast(msg)}
+    if(state.set.continuous){ui.catSel[ui.type]=null;renderInput();      // về danh mục đầu, ô tiền 0, cuộn lên đầu để nhập khoản mới ngay
+      $("#f-amt").focus({preventScroll:true});window.scrollTo(0,0);document.scrollingElement&&(document.scrollingElement.scrollTop=0);$("#v-input").scrollTop=0;toast(msg)}
     else{setTab("cal");toast(msg)}
   },
   "del-tx"(){confirmSheet("Xóa giao dịch này?","<p>Giao dịch sẽ bị xóa vĩnh viễn.</p>","Xóa",()=>{state.tx=state.tx.filter(t=>t.id!==ui.editing);save();stopEdit();setTab("cal");toast("Đã xóa")},true)},
