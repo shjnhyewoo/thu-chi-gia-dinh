@@ -23,6 +23,8 @@ input,select{font:inherit;color:inherit}
   padding:calc(14px + env(safe-area-inset-top)) 20px 14px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
 .top h1{font-size:22px;font-weight:500;margin:0}
 .top .act{font-size:20px;padding:4px 6px;color:var(--text)}
+.fxs{flex:1;align-self:stretch;min-width:24px;height:36px;margin:0 4px;position:relative;overflow:hidden;border-radius:12px}
+.fxs canvas{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none}
 .top h1{flex:none;font-weight:800;text-transform:uppercase;letter-spacing:.3px;font-size:20px;color:var(--ink)}
 .wx{margin-left:auto;margin-right:6px;display:flex;align-items:center;gap:6px;background:var(--brand-soft);border-radius:14px;padding:4px 12px 4px 8px;min-width:0;text-align:left}
 .wx .wi{font-size:24px;line-height:1}
@@ -524,7 +526,7 @@ function renderInput(){
   if(!hid&&!cats.find(c=>c.id===ui.catSel[type]))ui.catSel[type]=cats[0]?.id||null;
   if(!state.members.includes(ui.who))ui.who=state.members[0];
   $("#v-input").innerHTML=`
-  <div class="top"><h1>${ed?"Sửa giao dịch":"Sổ thu chi"}</h1>${wxChip()}<button class="act" data-act="go-cal" aria-label="Xem lịch">🗓️</button></div>
+  <div class="top"><h1>${ed?"Sửa giao dịch":"Sổ thu chi"}</h1><div class="fxs"></div>${wxChip()}<button class="act" data-act="go-cal" aria-label="Xem lịch">🗓️</button></div>
   <div class="tabs"><button data-act="type" data-v="out" class="${type==="out"?"on":""}">Chi tiêu</button><button data-act="type" data-v="in" class="${type==="in"?"on":""}">Thu nhập</button></div>
   ${ed?`<div class="editing-bar">Đang sửa khoản ${ed.type==="out"?"chi":"thu"} ngày ${dm(ed.date)}</div>`:""}
   <div class="form">
@@ -578,7 +580,7 @@ function renderCal(){
   const tail=(7-(first+n)%7)%7;for(let k=1;k<=tail;k++)cells+=`<div class="d other"><span class="num">${k}</span>${lt(y,m+1,k)}</div>`;
   const shown=ui.selDay?list.filter(t=>t.date===ui.selDay):list;
   $("#v-cal").innerHTML=`
-  <div class="top"><h1>Lịch</h1>${wxChip()}<button class="act" data-act="go-input" aria-label="Thêm">＋</button></div>
+  <div class="top"><h1>Lịch</h1><div class="fxs"></div>${wxChip()}<button class="act" data-act="go-input" aria-label="Thêm">＋</button></div>
   ${monthNav()}
   <div class="cal" style="--af:${af}px">${order.map(w=>`<div class="wd ${w===6?"sat":w===0?"sun":""}">${WD[w]}</div>`).join("")}${cells}</div>
   <div class="sum3"><div><div class="l">Thu nhập</div><div class="v in">${money(i)}</div></div>
@@ -596,7 +598,7 @@ function renderReport(){
   const open=balBefore(year?`${y}-01-01`:`${ui.month}-01`),close=open+i-o;
   const st=yearStats(y);
   $("#v-report").innerHTML=`
-  <div class="top"><h1>Báo cáo</h1>${wxChip()}</div>
+  <div class="top"><h1>Báo cáo</h1><div class="fxs"></div>${wxChip()}</div>
   <div class="tabs"><button data-act="rmode" data-v="month" class="${!year?"on":""}">Hàng tháng</button><button data-act="rmode" data-v="year" class="${year?"on":""}">Hàng năm</button></div>
   ${monthNav()}
   ${sumCard(i,o,open,close)}
@@ -651,7 +653,7 @@ function autoCheckUpdate(){   // tối đa 1 lần / 12 giờ, im lặng nếu l
 function renderMore(){
   const R=(ic,n,r,act,v)=>`<button class="mrow" data-act="${act}"${v!=null?` data-v="${v}"`:""}><span class="ic">${ic}</span><span class="n">${n}</span>${r?`<span class="r">${r}</span>`:""}</button>`;
   $("#v-more").innerHTML=`
-  <div class="top"><h1>Khác</h1>${wxChip()}</div>
+  <div class="top"><h1>Khác</h1><div class="fxs"></div>${wxChip()}</div>
   <div class="menu-gap"></div>
   ${R("⚙️","Cài đặt cơ bản","›","open-page","settings")}
   ${R("🎨","Thay đổi màu chủ đề",THEMES[state.theme][0],"theme")}
@@ -1390,33 +1392,61 @@ setTab(ui.tab);
 if(autoN)setTimeout(()=>toast(`Đã tự ghi ${autoN} khoản định kỳ`),500);
 autoCheckUpdate();
 wxLoad();
-/* ============ pháo hoa: tự nổ liên tục ngay khi mở app (cả 4 tab); chạm chữ tiêu đề trên cùng để tắt / bật lại; ẩn app thì dừng, mở lại thì nổ tiếp ============ */
+/* ============ Sân khấu nhỏ ở ô trống trên thanh tiêu đề (cả 4 tab): pháo hoa, điện tâm đồ, thần tình yêu, trái tim, thú ngộ nghĩnh, sao...
+   Tự chạy liên tục khi mở app, tự đổi hiệu ứng mỗi 4 giây. Chạm ô để dừng / tiếp tục tự chuyển; chạm chữ tiêu đề để tắt / bật. Ẩn app thì dừng. ============ */
 (function(){
-  let cv=null,cx2=null,raf=0,ps=[],tm=0,on=false,W=0,H=0,muted=false;
-  const COLS=["#ff5252","#ffca28","#69f0ae","#40c4ff","#e040fb","#ff9100","#ffffff"];
-  function burst(x,y){if(ps.length>260)return;const c1=COLS[Math.random()*COLS.length|0],c2=COLS[Math.random()*COLS.length|0],n=30;
-    for(let k=0;k<n;k++){const a=Math.PI*2*k/n+Math.random()*.2,v=1.6+Math.random()*3.2;
-      ps.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,life:1,d:.011+Math.random()*.012,c:k%3?c1:c2,r:1.6+Math.random()*1.6})}}
-  function step(){
-    cx2.clearRect(0,0,W,H);
-    ps=ps.filter(p=>p.life>0);
-    for(const p of ps){p.x+=p.vx;p.y+=p.vy;p.vy+=.045;p.vx*=.985;p.vy*=.985;p.life-=p.d;
-      cx2.globalAlpha=Math.max(p.life,0);cx2.fillStyle=p.c;cx2.beginPath();cx2.arc(p.x,p.y,p.r,0,6.283);cx2.fill()}
-    cx2.globalAlpha=1;
-    raf=requestAnimationFrame(step)}
-  function rnd(){burst(W*(.12+Math.random()*.76),H*(.08+Math.random()*.5))}
-  function start(el){
-    stop();on=true;W=innerWidth;H=innerHeight;
-    cv=document.createElement("canvas");cv.width=W;cv.height=H;cx2=cv.getContext("2d");
-    cv.style.cssText="position:fixed;left:0;top:0;width:100vw;height:100vh;pointer-events:none;z-index:9999";
-    document.body.appendChild(cv);
-    if(el){const r=el.getBoundingClientRect();burst(r.left+r.width/2,r.top+r.height/2)}rnd();
-    tm=setInterval(rnd,650);raf=requestAnimationFrame(step)}
-  function stop(){on=false;clearInterval(tm);cancelAnimationFrame(raf);raf=0;ps=[];if(cv){cv.remove();cv=null}}
-  document.addEventListener("click",e=>{const h=e.target.closest(".top h1");if(h){if(on){muted=true;stop()}else{muted=false;start(h)}}});
-  document.addEventListener("visibilitychange",()=>{if(document.hidden)stop();else if(!muted)start()});      // ẩn app thì dừng cho đỡ tốn pin, mở lại thì nổ tiếp
-  start();      // tự nổ ngay khi mở app
+  const COLS=["#ff5252","#ffca28","#69f0ae","#40c4ff","#e040fb","#ff9100"],ANI=["🐶","🐱","🐰","🐼","🐥","🐸","🐷","🐨","🦊","🐹"],HRT=["💖","💗","💕","❤️","💘"];
+  const R=(a,b)=>a+Math.random()*(b-a),PICK=a=>a[Math.random()*a.length|0];
+  let cv=null,cx=null,raf=0,on=false,muted=false,W=0,H=0,dpr=1,scene=0,t0=0,last=0,st={},SC_MS=4000,paused=false;
+  const em=(ch,x,y,sz,al)=>{cx.globalAlpha=al==null?1:al;cx.font=sz+"px sans-serif";cx.textAlign="center";cx.textBaseline="middle";cx.fillText(ch,x,y);cx.globalAlpha=1};
+  const S=[
+   {n:"phaohoa",init:()=>({p:[],nx:0}),draw(t,dt,s){
+      s.nx-=dt;if(s.nx<=0){s.nx=R(.35,.8);const x=R(W*.15,W*.85),y=R(H*.2,H*.6),c1=PICK(COLS),c2=PICK(COLS);for(let k=0;k<20;k++){const a=6.283*k/20,v=R(.5,1.7);s.p.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,l:1,d:R(.02,.035),c:k%3?c1:c2,r:R(.9,1.6)})}}
+      s.p=s.p.filter(p=>p.l>0);for(const p of s.p){p.x+=p.vx;p.y+=p.vy;p.vy+=.03;p.vx*=.98;p.vy*=.98;p.l-=p.d;cx.globalAlpha=Math.max(p.l,0);cx.fillStyle=p.c;cx.beginPath();cx.arc(p.x,p.y,p.r,0,6.283);cx.fill()}cx.globalAlpha=1}},
+   {n:"dientamdo",init:()=>({ph:0}),draw(t,dt,s){
+      s.ph+=dt*1.15;const sp=W/1.6;                        // đường điện tim chạy ngang, mỗi nhịp có đỉnh nhọn
+      const f=x=>{const u=((x/W*2.2+s.ph)%1+1)%1;let y=0;if(u>.1&&u<.2)y=-.12*Math.sin((u-.1)/.1*Math.PI);else if(u>.3&&u<.34)y=.12*((u-.3)/.04);else if(u>=.34&&u<.40)y=.12-1.2*((u-.34)/.06);else if(u>=.40&&u<.46)y=-1.08+1.4*((u-.40)/.06);else if(u>=.46&&u<.50)y=.32-.32*((u-.46)/.04);else if(u>.6&&u<.78)y=-.22*Math.sin((u-.6)/.18*Math.PI);return H*.5+y*H*.34};
+      cx.lineWidth=2;cx.lineJoin="round";cx.strokeStyle="#e53935";cx.shadowColor="#ff5252";cx.shadowBlur=6;cx.beginPath();for(let x=0;x<=W;x+=2){x?cx.lineTo(x,f(x)):cx.moveTo(x,f(x))}cx.stroke();cx.shadowBlur=0;
+      const g=cx.createLinearGradient(0,0,W,0);g.addColorStop(0,"rgba(255,255,255,0)");cx.fillStyle="#e53935";cx.beginPath();cx.arc(W-3,f(W-3),2.6,0,6.283);cx.fill()}},
+   {n:"thantinhyeu",init:()=>({p:[],nx:0}),draw(t,dt,s){
+      const x=W*.5+Math.sin(t*1.6)*W*.32,y=H*.45+Math.sin(t*3.1)*H*.12;
+      s.nx-=dt;if(s.nx<=0){s.nx=R(.25,.45);s.p.push({x:x+R(-4,4),y:y+6,vy:R(.25,.5),l:1,c:PICK(["💘","💖","❤️","💕"]),sz:R(9,13)})}
+      s.p=s.p.filter(p=>p.l>0);for(const p of s.p){p.y+=p.vy;p.l-=.018;em(p.c,p.x,p.y,p.sz,p.l)}
+      em("👼",x,y,H*.66);em("🏹",x+H*.5,y+2,H*.4)}},
+   {n:"traitim",init:()=>({p:[],nx:0}),draw(t,dt,s){
+      s.nx-=dt;if(s.nx<=0){s.nx=R(.18,.4);s.p.push({x:R(W*.1,W*.9),y:H+8,vy:R(.4,.9),ph:R(0,6),sz:R(11,20),c:PICK(HRT)})}
+      s.p=s.p.filter(p=>p.y>-12);for(const p of s.p){p.y-=p.vy;p.ph+=.06;em(p.c,p.x+Math.sin(p.ph)*5,p.y,p.sz,Math.min(1,p.y/(H*.5)+.3))}}},
+   {n:"thu",init:()=>({a:[]}),draw(t,dt,s){
+      if(s.a.length<2&&Math.random()<.03)s.a.push({x:-14,c:PICK(ANI),v:R(.5,1),ph:R(0,6),sz:R(18,24),dir:1});
+      s.a=s.a.filter(a=>a.x<W+16);for(const a of s.a){a.x+=a.v;a.ph+=.16;const b=Math.abs(Math.sin(a.ph))*H*.38;em(a.c,a.x,H*.78-b,a.sz)}}},
+   {n:"sao",init:()=>({p:[]}),draw(t,dt,s){
+      if(s.p.length<9&&Math.random()<.15)s.p.push({x:R(8,W-8),y:R(6,H-6),l:0,sz:R(8,15),c:PICK(["✨","⭐","🌟","💫"])});
+      s.p=s.p.filter(p=>p.l<1);for(const p of s.p){p.l+=.014;em(p.c,p.x,p.y,p.sz*(.6+Math.sin(p.l*3.14)*.6),Math.sin(p.l*3.14))}}},
+   {n:"hoa",init:()=>({p:[]}),draw(t,dt,s){
+      if(s.p.length<7&&Math.random()<.1)s.p.push({x:R(0,W),y:-8,vy:R(.3,.6),ph:R(0,6),sz:R(11,16),c:PICK(["🌸","🌼","🍀","🦋"])});
+      s.p=s.p.filter(p=>p.y<H+10);for(const p of s.p){p.y+=p.vy;p.ph+=.05;em(p.c,p.x+Math.sin(p.ph)*7,p.y,p.sz)}}}
+  ];
+  const stage=()=>[...document.querySelectorAll(".fxs")].find(e=>e.offsetParent);
+  function setScene(i){scene=(i+S.length)%S.length;st=S[scene].init();t0=performance.now();if(cv)cv.dataset.s=S[scene].n}
+  function frame(now){
+    raf=requestAnimationFrame(frame);
+    if(now-last<33)return;const dt=Math.min((now-last)/1000,.1);last=now;      // ~30 hình/giây là đủ, đỡ tốn pin
+    const s=stage();if(!s)return;
+    if(cv.parentNode!==s)s.appendChild(cv);
+    const w=s.clientWidth,h=s.clientHeight;if(!w||!h)return;
+    if(w!==W||h!==H){W=w;H=h;dpr=Math.min(window.devicePixelRatio||1,2);cv.width=W*dpr;cv.height=H*dpr}
+    if(!paused&&now-t0>SC_MS)setScene(scene+1);
+    cx.setTransform(dpr,0,0,dpr,0,0);cx.clearRect(0,0,W,H);
+    const e2=performance.now()-t0,fade=paused?Math.min(1,e2/400):Math.min(1,e2/400,(SC_MS-e2)/400);cx.globalAlpha=Math.max(0,fade);
+    S[scene].draw(e2/1000,dt,st);cx.globalAlpha=1}
+  function start(){if(on)return;on=true;cv=document.createElement("canvas");cx=cv.getContext("2d");W=H=0;last=0;setScene(scene);raf=requestAnimationFrame(frame)}
+  function stop(){on=false;cancelAnimationFrame(raf);raf=0;if(cv){cv.remove();cv=null;cx=null}}
+  document.addEventListener("click",e=>{
+    if(e.target.closest(".top h1")){if(on){muted=true;stop()}else{muted=false;start()}return}
+    if(e.target.closest(".fxs")&&on){paused=!paused;t0=paused?t0:performance.now()}});      // chạm vào ô: dừng ở hiệu ứng đang xem (không tự chuyển); chạm lần nữa: tiếp tục tự chuyển
+  document.addEventListener("visibilitychange",()=>{if(document.hidden)stop();else if(!muted)start()});
   window.addEventListener("pagehide",stop);
+  start();
 })();</script>
 </body>
 </html>
