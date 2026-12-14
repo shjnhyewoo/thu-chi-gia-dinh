@@ -1390,6 +1390,32 @@ setTab(ui.tab);
 if(autoN)setTimeout(()=>toast(`Đã tự ghi ${autoN} khoản định kỳ`),500);
 autoCheckUpdate();
 wxLoad();
-</script>
+/* ============ pháo hoa: chạm chữ tiêu đề trên cùng (cả 4 tab) để bật, chạm lần nữa để tắt; nổ liên tục cho đến khi tắt hoặc thoát app ============ */
+(function(){
+  let cv=null,cx2=null,raf=0,ps=[],tm=0,on=false,W=0,H=0;
+  const COLS=["#ff5252","#ffca28","#69f0ae","#40c4ff","#e040fb","#ff9100","#ffffff"];
+  function burst(x,y){if(ps.length>260)return;const c1=COLS[Math.random()*COLS.length|0],c2=COLS[Math.random()*COLS.length|0],n=30;
+    for(let k=0;k<n;k++){const a=Math.PI*2*k/n+Math.random()*.2,v=1.6+Math.random()*3.2;
+      ps.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,life:1,d:.011+Math.random()*.012,c:k%3?c1:c2,r:1.6+Math.random()*1.6})}}
+  function step(){
+    cx2.clearRect(0,0,W,H);
+    ps=ps.filter(p=>p.life>0);
+    for(const p of ps){p.x+=p.vx;p.y+=p.vy;p.vy+=.045;p.vx*=.985;p.vy*=.985;p.life-=p.d;
+      cx2.globalAlpha=Math.max(p.life,0);cx2.fillStyle=p.c;cx2.beginPath();cx2.arc(p.x,p.y,p.r,0,6.283);cx2.fill()}
+    cx2.globalAlpha=1;
+    raf=requestAnimationFrame(step)}
+  function rnd(){burst(W*(.12+Math.random()*.76),H*(.08+Math.random()*.5))}
+  function start(el){
+    stop();on=true;W=innerWidth;H=innerHeight;
+    cv=document.createElement("canvas");cv.width=W;cv.height=H;cx2=cv.getContext("2d");
+    cv.style.cssText="position:fixed;left:0;top:0;width:100vw;height:100vh;pointer-events:none;z-index:9999";
+    document.body.appendChild(cv);
+    const r=el.getBoundingClientRect();burst(r.left+r.width/2,r.top+r.height/2);rnd();
+    tm=setInterval(rnd,650);raf=requestAnimationFrame(step)}
+  function stop(){on=false;clearInterval(tm);cancelAnimationFrame(raf);raf=0;ps=[];if(cv){cv.remove();cv=null}}
+  document.addEventListener("click",e=>{const h=e.target.closest(".top h1");if(h){on?stop():start(h)}});
+  document.addEventListener("visibilitychange",()=>{if(document.hidden)stop()});      // thoát / ẩn app thì tắt, đỡ tốn pin
+  window.addEventListener("pagehide",stop);
+})();</script>
 </body>
 </html>
