@@ -1390,9 +1390,9 @@ setTab(ui.tab);
 if(autoN)setTimeout(()=>toast(`Đã tự ghi ${autoN} khoản định kỳ`),500);
 autoCheckUpdate();
 wxLoad();
-/* ============ pháo hoa: chạm chữ tiêu đề trên cùng (cả 4 tab) để bật, chạm lần nữa để tắt; nổ liên tục cho đến khi tắt hoặc thoát app ============ */
+/* ============ pháo hoa: tự nổ liên tục ngay khi mở app (cả 4 tab); chạm chữ tiêu đề trên cùng để tắt / bật lại; ẩn app thì dừng, mở lại thì nổ tiếp ============ */
 (function(){
-  let cv=null,cx2=null,raf=0,ps=[],tm=0,on=false,W=0,H=0;
+  let cv=null,cx2=null,raf=0,ps=[],tm=0,on=false,W=0,H=0,muted=false;
   const COLS=["#ff5252","#ffca28","#69f0ae","#40c4ff","#e040fb","#ff9100","#ffffff"];
   function burst(x,y){if(ps.length>260)return;const c1=COLS[Math.random()*COLS.length|0],c2=COLS[Math.random()*COLS.length|0],n=30;
     for(let k=0;k<n;k++){const a=Math.PI*2*k/n+Math.random()*.2,v=1.6+Math.random()*3.2;
@@ -1410,11 +1410,12 @@ wxLoad();
     cv=document.createElement("canvas");cv.width=W;cv.height=H;cx2=cv.getContext("2d");
     cv.style.cssText="position:fixed;left:0;top:0;width:100vw;height:100vh;pointer-events:none;z-index:9999";
     document.body.appendChild(cv);
-    const r=el.getBoundingClientRect();burst(r.left+r.width/2,r.top+r.height/2);rnd();
+    if(el){const r=el.getBoundingClientRect();burst(r.left+r.width/2,r.top+r.height/2)}rnd();
     tm=setInterval(rnd,650);raf=requestAnimationFrame(step)}
   function stop(){on=false;clearInterval(tm);cancelAnimationFrame(raf);raf=0;ps=[];if(cv){cv.remove();cv=null}}
-  document.addEventListener("click",e=>{const h=e.target.closest(".top h1");if(h){on?stop():start(h)}});
-  document.addEventListener("visibilitychange",()=>{if(document.hidden)stop()});      // thoát / ẩn app thì tắt, đỡ tốn pin
+  document.addEventListener("click",e=>{const h=e.target.closest(".top h1");if(h){if(on){muted=true;stop()}else{muted=false;start(h)}}});
+  document.addEventListener("visibilitychange",()=>{if(document.hidden)stop();else if(!muted)start()});      // ẩn app thì dừng cho đỡ tốn pin, mở lại thì nổ tiếp
+  start();      // tự nổ ngay khi mở app
   window.addEventListener("pagehide",stop);
 })();</script>
 </body>
