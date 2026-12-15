@@ -25,7 +25,7 @@ input,select{font:inherit;color:inherit}
 .top .act{font-size:20px;padding:4px 6px;color:var(--text)}
 .fxs{flex:1;align-self:stretch;min-width:24px;height:36px;margin:0 4px;position:relative;overflow:hidden;border-radius:12px}
 .fxs canvas{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none}
-.top h1{flex:none;font-weight:800;text-transform:uppercase;letter-spacing:.3px;font-size:20px;color:var(--ink)}
+.top h1{flex:none;font-weight:800;text-transform:uppercase;letter-spacing:.3px;font-size:15px;color:var(--ink)}
 .wx{margin-left:auto;margin-right:6px;display:flex;align-items:center;gap:6px;background:var(--brand-soft);border-radius:14px;padding:4px 12px 4px 8px;min-width:0;text-align:left}
 .wx .wi{font-size:24px;line-height:1}
 .wx .wt{display:flex;flex-direction:column;min-width:0}
@@ -526,7 +526,7 @@ function renderInput(){
   if(!hid&&!cats.find(c=>c.id===ui.catSel[type]))ui.catSel[type]=cats[0]?.id||null;
   if(!state.members.includes(ui.who))ui.who=state.members[0];
   $("#v-input").innerHTML=`
-  <div class="top"><h1>${ed?"Sửa giao dịch":"Sổ thu chi"}</h1><div class="fxs"></div>${wxChip()}<button class="act" data-act="go-cal" aria-label="Xem lịch">🗓️</button></div>
+  <div class="top"><h1>${ed?"Sửa giao dịch":"Thu chi"}</h1><div class="fxs"></div>${wxChip()}<button class="act" data-act="go-cal" aria-label="Xem lịch">🗓️</button></div>
   <div class="tabs"><button data-act="type" data-v="out" class="${type==="out"?"on":""}">Chi tiêu</button><button data-act="type" data-v="in" class="${type==="in"?"on":""}">Thu nhập</button></div>
   ${ed?`<div class="editing-bar">Đang sửa khoản ${ed.type==="out"?"chi":"thu"} ngày ${dm(ed.date)}</div>`:""}
   <div class="form">
@@ -704,7 +704,7 @@ function renderPage(){
 
 function themeBody(){const t=THEMES[ui.thSel],cats=state.cats.out.slice(0,8);
   return `<div class="thbar"><button data-act="th-prev" aria-label="Màu trước">‹</button><div class="tn">${t[0]}</div><button data-act="th-next" aria-label="Màu sau">›</button></div>
-  <div id="thswipe"><div class="tprev"><div class="ph"><span>Sổ thu chi</span><span>✎</span></div>
+  <div id="thswipe"><div class="tprev"><div class="ph"><span>Thu chi</span><span>✎</span></div>
     <div class="tabs"><button class="on">Chi tiêu</button><button>Thu nhập</button></div>
     <div class="frow"><label>Ngày</label><div class="fv"><div class="pill">12/12/2026</div></div></div>
     <div class="frow"><label>Tiền chi</label><div class="fv"><div class="pill" style="color:var(--muted)">0</div></div></div>
