@@ -91,6 +91,62 @@ public class MainActivity extends Activity {
                 == android.content.res.Configuration.UI_MODE_NIGHT_YES;
     }
 
+    /** Máy có sinh trắc học (vân tay / khuôn mặt) đã đăng ký chưa. */
+    @SuppressWarnings("deprecation")
+    private boolean canBio() {
+        try {
+            if (Build.VERSION.SDK_INT >= 30) {
+                android.hardware.biometrics.BiometricManager bm =
+                        getSystemService(android.hardware.biometrics.BiometricManager.class);
+                return bm != null && bm.canAuthenticate(
+                        android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_WEAK)
+                        == android.hardware.biometrics.BiometricManager.BIOMETRIC_SUCCESS;
+            }
+            if (Build.VERSION.SDK_INT >= 28) {
+                android.hardware.fingerprint.FingerprintManager fm =
+                        (android.hardware.fingerprint.FingerprintManager) getSystemService(android.content.Context.FINGERPRINT_SERVICE);
+                return fm != null && fm.isHardwareDetected() && fm.hasEnrolledFingerprints();
+            }
+        } catch (Throwable t) {
+            // không hỗ trợ: dùng mã PIN
+        }
+        return false;
+    }
+
+    private void bioResult(boolean ok) {
+        web.evaluateJavascript("window.onBio&&window.onBio(" + ok + ")", null);
+    }
+
+    private void bioAuth() {
+        if (Build.VERSION.SDK_INT < 28) { bioResult(false); return; }
+        bioAuth28();
+    }
+
+    @androidx.annotation.RequiresApi(28)
+    private void bioAuth28() {
+        try {
+            final java.util.concurrent.Executor ex = getMainExecutor();
+            android.hardware.biometrics.BiometricPrompt prompt = new android.hardware.biometrics.BiometricPrompt.Builder(this)
+                    .setTitle("Mở khoá T-C- TonTon")
+                    .setNegativeButton("Dùng mã PIN", ex, (d, w) -> bioResult(false))
+                    .build();
+            prompt.authenticate(new android.os.CancellationSignal(), ex,
+                    new android.hardware.biometrics.BiometricPrompt.AuthenticationCallback() {
+                        @Override
+                        public void onAuthenticationSucceeded(android.hardware.biometrics.BiometricPrompt.AuthenticationResult r) {
+                            bioResult(true);
+                        }
+
+                        @Override
+                        public void onAuthenticationError(int code, CharSequence msg) {
+                            bioResult(false);
+                        }
+                    });
+        } catch (Throwable t) {
+            bioResult(false);
+        }
+    }
+
     private void pushTheme() {
         web.evaluateJavascript("window.onSystemTheme&&window.onSystemTheme(" + isNight() + ")", null);
     }
@@ -237,6 +293,18 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public boolean isNight() {
             return MainActivity.this.isNight();
+        }
+
+        /** Máy có vân tay / khuôn mặt đã đăng ký để mở khoá app không? */
+        @JavascriptInterface
+        public boolean canBio() {
+            return MainActivity.this.canBio();
+        }
+
+        /** Hiện hộp xác thực vân tay / khuôn mặt; kết quả trả về trang web qua window.onBio(true/false). */
+        @JavascriptInterface
+        public void bioAuth() {
+            runOnUiThread(() -> MainActivity.this.bioAuth());
         }
 
         @JavascriptInterface

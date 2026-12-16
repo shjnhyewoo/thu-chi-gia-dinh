@@ -47,7 +47,7 @@ jobs:
         run: |
           # Quy tắc số bản: 2.0.x (lần chạy 16-21), 2.1.x (22-27), 3.0.x (28-34), từ lần chạy 35 là 3.1.x (35-40), từ lần chạy 41 là 3.2.0 trở đi
           N=$(( ${{ github.run_number }} - 16 ))
-          if [ $N -le 5 ]; then V="2.0.$N"; elif [ $N -le 11 ]; then V="2.1.$((N-6))"; elif [ $N -le 18 ]; then V="3.0.$((N-12))"; elif [ $N -le 24 ]; then V="3.1.$((N-19))"; else V="3.2.$((N-25))"; fi
+          if [ $N -le 5 ]; then V="2.0.$N"; elif [ $N -le 11 ]; then V="2.1.$((N-6))"; elif [ $N -le 18 ]; then V="3.0.$((N-12))"; elif [ $N -le 24 ]; then V="3.1.$((N-19))"; elif [ $N -le 34 ]; then V="3.2.$((N-25))"; else V="3.3.$((N-35))"; fi
           export VERSION_NAME="$V"
           gradle assembleRelease --no-daemon
 
@@ -65,7 +65,7 @@ jobs:
           COMMIT_MSG: ${{ github.event.head_commit.message }}
         run: |
           N=$(( ${{ github.run_number }} - 16 ))
-          if [ $N -le 5 ]; then V="2.0.$N"; elif [ $N -le 11 ]; then V="2.1.$((N-6))"; elif [ $N -le 18 ]; then V="3.0.$((N-12))"; elif [ $N -le 24 ]; then V="3.1.$((N-19))"; else V="3.2.$((N-25))"; fi
+          if [ $N -le 5 ]; then V="2.0.$N"; elif [ $N -le 11 ]; then V="2.1.$((N-6))"; elif [ $N -le 18 ]; then V="3.0.$((N-12))"; elif [ $N -le 24 ]; then V="3.1.$((N-19))"; elif [ $N -le 34 ]; then V="3.2.$((N-25))"; else V="3.3.$((N-35))"; fi
           TAG="v$V"
           SUBJ=$(printf '%s' "$COMMIT_MSG" | head -n1)
           [ -z "$SUBJ" ] && SUBJ="Cập nhật ứng dụng"

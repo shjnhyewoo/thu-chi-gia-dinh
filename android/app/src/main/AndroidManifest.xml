@@ -3,6 +3,9 @@
     <!-- Chỉ dùng mạng để kiểm tra / tải bản cập nhật khi bạn bấm "Cập nhật ứng dụng" -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- Mở khoá app bằng vân tay / khuôn mặt (nếu máy có) -->
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+    <uses-permission android:name="android.permission.USE_FINGERPRINT" />
 
     <application
         android:allowBackup="true"
