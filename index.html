@@ -339,9 +339,10 @@ const THEMES=[["Cam","#e8822e"],["Xanh ngọc","#0f8f80"],["Xanh dương","#2f7e
   ["Nâu","#8d6244"],["San hô","#f06b5b"],["Xanh mint","#2bb38a"],["Chàm","#4a55c2"],["Xám xanh","#5b7083"],["Đen than","#3b3b3b"]];
 const PALETTE=["#e8822e","#3d8fd1","#4caf50","#d9487a","#8e6bd9","#f2b632","#26a69a","#ef5350","#7b8794","#a1887f","#5c6bc0","#9ccc65","#ff8a65","#4dd0e1"];
 const EMOJIS="🍚🍜☕🧺🛒👕👟💄🥂🎬🎮✈️💊🏥📚🎓💡💧🔥🛵🚗⛽📱💻🏠🔧🎁💳🐶👶🧸💼💰🎉📈🧧🪙🏪💵📦❤️".match(/\p{Extended_Pictographic}️?/gu);
-const DEFSET={continuous:true,calAmt:"both",weekStart:1,chartOrder:"amount",startTab:"input",defType:"out",showOpening:true,appearance:"system"};
+const DEFSET={continuous:true,calAmt:"both",weekStart:1,chartOrder:"amount",startTab:"input",defType:"out",showOpening:true,appearance:"system",zeroDay:"out"};
 const OPTS={
   calAmt:["Số tiền trên Lịch",[["both","Thu nhập và Chi phí"],["out","Chỉ chi phí"],["in","Chỉ thu nhập"],["net","Chênh lệch thu chi"]]],
+  zeroDay:["Ngày không phát sinh giao dịch",[["out","Hiện số 0 ở dòng chi tiêu"],["in","Hiện số 0 ở dòng thu nhập"],["none","Không hiện số 0"]]],
   weekStart:["Thứ bắt đầu của lịch",[["1","Thứ hai"],["0","Chủ nhật"]]],
   chartOrder:["Thứ tự hiển thị của đồ thị",[["amount","Thứ tự tiền"],["cat","Thứ tự danh mục"]]],
   startTab:["Tab sẽ mở khi khởi động",[["input","Nhập vào"],["cal","Lịch"],["report","Báo cáo"]]],
@@ -567,14 +568,13 @@ function renderCal(){
   let af=10.5;try{const cv=document.createElement("canvas").getContext("2d");cv.font="700 10px -apple-system,Roboto,Segoe UI,sans-serif";
     const mw=Math.max(...strs.map(s=>cv.measureText(s).width));af=Math.max(7,Math.min(11,Math.floor(10*cellW/mw*.96*10)/10))}catch(e){}
   let cells="";
-  const firstTx=state.tx.reduce((a,t)=>t.date<a?t.date:a,"9999-99-99");      // ngày có giao dịch đầu tiên: từ đó trở đi, ngày trống mặc định là 0
   const lt=(yy,mo,dd)=>{const t=new Date(yy,mo-1,dd);return lunarTag(t.getFullYear(),t.getMonth()+1,t.getDate())};
   for(let k=0;k<first;k++)cells+=`<div class="d other"><span class="num">${prevN-first+k+1}</span>${lt(y,m-1,prevN-first+k+1)}</div>`;
   for(let d=1;d<=n;d++){const ds=`${ui.month}-${pad(d)}`,wd=new Date(y,m-1,d).getDay(),v=byDay[d];let vh="";
     const cs=(cls,n)=>{const s=mnum(n);return `<span class="${cls}">${s}</span>`};
     if(v){if(amt==="net"){const x=v.i-v.o;vh=cs(x<0?"o":"i",x)}
       else{if((amt==="both"||amt==="in")&&v.i)vh+=cs("i",v.i);if((amt==="both"||amt==="out")&&v.o)vh+=cs("o",v.o)}}
-    else if(ds<=td&&ds>=firstTx)vh=cs(amt==="in"||amt==="net"?"i":"o",0);
+    else if(ds<=td&&state.set.zeroDay!=="none")vh=cs(state.set.zeroDay==="in"?"i":"o",0);      // ngày trống: số 0 ở dòng chi tiêu / thu nhập / không hiện (Cài đặt cơ bản)
     cells+=`<button class="d ${wd===6?"sat":wd===0?"sun":""} ${ds===td?"today":""} ${ui.selDay===ds?"sel":""}" data-act="day" data-v="${ds}">
       <span class="num">${d}</span>${lt(y,m,d)}<span class="v">${vh}</span></button>`}
   const tail=(7-(first+n)%7)%7;for(let k=1;k<=tail;k++)cells+=`<div class="d other"><span class="num">${k}</span>${lt(y,m+1,k)}</div>`;
@@ -729,6 +729,7 @@ function settingsBody(){const s=state.set;
   <div class="menu-gap"></div>
   ${T("⌨️","Chế độ hỗ trợ nhập liên tục","continuous")}
   ${R("📅","Số tiền trên Lịch",optLabel("calAmt"),"set-opt","calAmt")}
+  ${R("0️⃣","Ngày không phát sinh",optLabel("zeroDay"),"set-opt","zeroDay")}
   ${R("🗓️","Thứ bắt đầu của lịch",optLabel("weekStart"),"set-opt","weekStart")}
   ${R("🥧","Thứ tự hiển thị của đồ thị",optLabel("chartOrder"),"set-opt","chartOrder")}
   <div class="menu-gap"></div>
