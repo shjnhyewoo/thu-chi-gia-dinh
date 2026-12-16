@@ -11,7 +11,7 @@
 
 ## Phát hành (quan trọng)
 - Đẩy lên `main` mà có đổi `index.html`, `android/**` hoặc `.github/workflows/android.yml` sẽ **tự build APK và phát hành bản mới** (GitHub Actions). Nên **luôn hỏi người dùng trước khi đẩy** những thay đổi này. Đổi file chỉ có tài liệu (như file này) thì không kích hoạt build.
-- Số bản tính từ số lần chạy workflow (`run_number`), quy tắc nằm trong `.github/workflows/android.yml`: 2.0.x (16–21), 2.1.x (22–27), 3.0.x (28–34), từ lần 35 là 3.1.x. Thẻ phát hành dạng `v3.1.0`.
+- Số bản tính từ số lần chạy workflow (`run_number`), quy tắc nằm trong `.github/workflows/android.yml`: 2.0.x (16–21), 2.1.x (22–27), 3.0.x (28–34), 3.1.x (35–40), 3.2.x (41–50), từ lần 51 là 3.3.x (số thứ tự = run_number − 16, xem workflow). Thẻ phát hành dạng `v3.1.0`.
 - APK ký bằng khóa cố định lưu trong GitHub Secrets (`KEYSTORE_B64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`) để cài đè không mất dữ liệu. Không tạo khóa mới. Bản gốc của khóa nằm ở thư mục `~/.thuchi-keystore` trên Macbook; người dùng cần tự sao lưu.
 - Ghi chú phát hành lấy từ dòng đầu của tên commit, và hiện trong bảng cập nhật của app: viết tên commit bằng tiếng Việt, ngắn gọn, nói rõ app đổi gì.
 
