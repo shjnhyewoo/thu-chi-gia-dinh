@@ -63,6 +63,11 @@ table.heat td.l{text-align:left;background:none;font-weight:600;padding-left:2px
 table.heat td.tot{background:none;font-weight:800}
 table.heat tr.sumr td{background:none;font-weight:800;border-top:1px solid var(--line)}
 table.heat .selc{outline:2px solid var(--net);outline-offset:-2px}
+.grp{border-bottom:1px solid var(--line)}.grp:last-child{border:0}
+.grp summary{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;padding:8px 0;cursor:pointer;list-style:none}
+.grp summary::-webkit-details-marker{display:none}.grp summary:hover{background:#fafbff}
+.grp[open] summary{background:var(--soft);border-radius:10px;padding:8px 8px}
+.sub-its{padding:6px 8px 10px 52px;font-size:13px;color:var(--mute)}.sub-its>div{display:flex;justify-content:space-between;gap:12px;padding:3px 0}.sub-its b{color:var(--ink)}
 .top10 .it{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
 .top10 .it:last-child{border:0}
 .top10 .em{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;font-size:18px;background:var(--soft)}
@@ -217,7 +222,7 @@ function shell(){
     </div>
     <div class="card s12"><h3 id="hTitle">Danh mục × tháng</h3><div class="sub">Số tiền chi của từng danh mục trong từng tháng, ô càng đậm càng chi nhiều. Bấm tên tháng để xem riêng tháng đó.</div><div class="tblwrap" id="heat"></div></div>
     <div class="card s8"><h3 id="cTitle">Lịch chi tiêu cả năm</h3><div class="sub">Mỗi ô là một ngày, màu càng đậm là ngày đó chi càng nhiều</div><div id="cal"></div></div>
-    <div class="card s4 top10"><h3>10 khoản chi lớn nhất</h3><div class="sub" id="tSub"></div><div id="top10"></div></div>
+    <div class="card s4 top10"><h3>Danh mục chi lớn nhất</h3><div class="sub" id="tSub"></div><div id="top10"></div></div>
     ${yrs.length>1?`<div class="card s12"><h3>So sánh các năm</h3><div class="sub">Bấm vào một năm để xem chi tiết năm đó</div><div id="years"></div></div>`:""}
     <div class="card s12" id="txCard"><h3>Tất cả giao dịch</h3><div class="sub" id="txSub"></div>
       <div class="tx-ctl"><input type="search" id="q" placeholder="🔍 Tìm theo ghi chú hoặc danh mục…">
@@ -406,11 +411,15 @@ function rCal(){
   el.innerHTML=s;
 }
 
-/* ===== 10 khoản chi lớn nhất ===== */
+/* ===== danh mục chi lớn nhất (gộp theo danh mục, bấm để xem các khoản bên trong) ===== */
 function rTop(){
-  const cur=DATA.tx.filter(t=>t.type==="out"&&inPer(t)).sort((a,b)=>b.amount-a.amount).slice(0,10);
-  $("#tSub").textContent="Trong "+perLabel2();
-  $("#top10").innerHTML=cur.length?cur.map(t=>`<div class="it"><span class="em" style="background:${t.color}22">${t.emoji}</span><div style="min-width:0"><div style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(t.note||t.cat)}</div><div class="nt">${dmy(t.y,t.m,t.d)} · ${esc(t.cat)}</div></div><b>${fmt(t.amount)}</b></div>`).join(""):`<p style="color:var(--mute)">Chưa có khoản chi.</p>`;
+  const cur=DATA.tx.filter(t=>t.type==="out"&&inPer(t)),G={};
+  for(const t of cur){const g=G[t.cat]||(G[t.cat]={name:t.cat,emoji:t.emoji,color:t.color,sum:0,items:[]});g.sum+=t.amount;g.items.push(t)}
+  const L=Object.values(G).sort((a,b)=>b.sum-a.sum).slice(0,10);
+  $("#tSub").textContent="Trong "+perLabel2()+". Bấm vào một danh mục để xem các khoản lớn nhất bên trong";
+  $("#top10").innerHTML=L.length?L.map(g=>{const its=g.items.sort((a,b)=>b.amount-a.amount).slice(0,5);
+    return `<details class="grp"><summary><span class="em" style="background:${g.color}22">${g.emoji}</span><div style="min-width:0"><div style="font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(g.name)}</div><div class="nt">${g.items.length.toLocaleString("vi-VN")} khoản</div></div><b>${fmt(g.sum)}</b></summary>
+    <div class="sub-its">${its.map(t=>`<div><span>${dmy(t.y,t.m,t.d)} · ${esc(t.note||"(không ghi chú)")}</span><b>${fmt(t.amount)}</b></div>`).join("")}${g.items.length>5?`<div class="nt" style="padding:4px 0 0">… và ${g.items.length-5} khoản nhỏ hơn</div>`:""}</div></details>`}).join(""):`<p style="color:var(--mute)">Chưa có khoản chi.</p>`;
 }
 
 /* ===== so sánh các năm ===== */
