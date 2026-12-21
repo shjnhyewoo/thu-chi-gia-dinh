@@ -25,7 +25,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .seg button.on{background:var(--net);color:#fff}
 .grid{display:grid;grid-template-columns:repeat(12,1fr);gap:16px}
 .card{background:var(--card);border-radius:var(--r);padding:18px 20px;box-shadow:0 1px 2px rgba(20,30,60,.05),0 4px 16px rgba(20,30,60,.04);min-width:0}
-.card h3{margin:0 0 4px;font-size:15px}
+.card h3{margin:0 0 6px;font-size:15px;font-weight:800;text-transform:uppercase;letter-spacing:.05em;color:#27306b;padding-left:10px;border-left:4px solid var(--net);line-height:1.2}
 .card .sub{color:var(--mute);font-size:12.5px;margin-bottom:12px}
 .s3{grid-column:span 3}.s4{grid-column:span 4}.s5{grid-column:span 5}.s7{grid-column:span 7}.s8{grid-column:span 8}.s12{grid-column:span 12}
 .kpi{display:flex;flex-direction:column;gap:2px;position:relative;overflow:hidden}
@@ -137,7 +137,8 @@ function parseCsv(text){
   return rows.filter(r=>r.some(c=>String(c).trim()!==""));
 }
 const EMO=[[/luong/,"💼"],[/thuong/,"🎉"],[/phu cap/,"💵"],[/hoan tien/,"🪙"],[/thu nhap/,"💰"],[/dien|nuoc|mang/,"💡"],[/xang|di lai/,"🛵"],[/hieu hi|om de/,"🎁"],[/le tet/,"🧧"],[/giai tri|game/,"🎮"],[/suc khoe|y te/,"💊"],[/cat toc/,"💈"],[/du lich/,"✈️"],[/baby|con cai/,"👶"],[/tiet kiem/,"🏦"],[/vay|tra gop|lai bank/,"💳"],[/hoc/,"📚"],[/shopee/,"🛒"],[/food|an uong/,"🍜"],[/nha|chung cu/,"🏠"],[/bo me|gia dinh/,"👨‍👩‍👧"],[/quan ao/,"👕"],[/giao luu/,"🥂"]];
-const PAL=["#3b5bdb","#14a76c","#f59f00","#e8590c","#ae3ec9","#1098ad","#d6336c","#74b816","#5c7cfa","#fa5252"];
+const PAL=["#3b5bdb","#14a76c","#f59f00","#e8590c","#ae3ec9","#1098ad","#d6336c","#74b816","#5c7cfa","#fa5252","#0ca678","#f76707","#7048e8","#15aabf","#e64980","#82c91e"];
+const isGrey=h=>{const c=parseInt(h.slice(1),16),a=[c>>16&255,c>>8&255,c&255];return Math.max(...a)-Math.min(...a)<28};
 function parseNum(s){s=String(s==null?"":s).trim();if(!s)return 0;const neg=/^[-−–]/.test(s);s=s.replace(/[^\d.,]/g,"");
   if(/^\d+[.,]0{1,2}$/.test(s))s=s.replace(/[.,]0+$/,"");s=s.replace(/[.,]/g,"");return (neg?-1:1)*(+s||0)}
 function normDate(s){const m=String(s||"").trim().match(/^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})/);if(!m)return null;
@@ -157,7 +158,8 @@ function loadCsv(text,name){
   const cats={};let pi=0;
   for(const r of (S.CATEGORIES||[]).slice(1)){
     const type=r[cx("type")]==="1"?"in":"out",name=String(r[cx("name")]||"").trim()||"Khác",key=type+"|"+fold(name);
-    let col=String(r[cx("color")]||"").replace(/[^0-9a-fA-F]/g,"");col=col.length===6?"#"+col:PAL[pi%PAL.length];pi++;
+    let col=String(r[cx("color")]||"").replace(/[^0-9a-fA-F]/g,"");col=col.length===6?"#"+col:"#b1b1b1";
+    if(fold(name)==="khac")col="#9aa3b5";else if(isGrey(col)){col=PAL[pi%PAL.length];pi++}
     const f=fold(name),g=EMO.find(([re])=>re.test(f));
     cats[r[cx("id")]]={name,type,color:col,emoji:emo[key]||(g?g[1]:"🏷️")}}
   const tx=[];let minD="9999",maxD="0000";
@@ -181,7 +183,7 @@ const U={year:"all",month:0,cat:null,q:"",ty:"all",sort:"date",dir:-1,page:0,all
 const years=()=>[...new Set(DATA.tx.map(t=>t.y))].sort((a,b)=>b-a);
 const inPer=t=>(U.year==="all"||t.y===U.year)&&(U.month===0||t.m===U.month);
 const sum=(arr,ty)=>arr.reduce((s,t)=>t.type===ty?s+t.amount:s,0);
-const viewYear=()=>U.year==="all"?years()[0]:U.year;
+const viewYear=()=>{if(U.year!=="all")return U.year;const ys=years(),cy=new Date().getFullYear();return ys.includes(cy)?cy:(ys.find(y=>y<=cy)||ys[0])};
 
 /* ===== khung trang ===== */
 function showEmpty(msg){
@@ -471,7 +473,7 @@ let rt;addEventListener("resize",()=>{clearTimeout(rt);rt=setTimeout(()=>{if(DAT
 /* ===== mở file ===== */
 function openText(text,name,demo){
   try{DATA=loadCsv(text,name);DATA.demo=!!demo}catch(err){DATA=null;showEmpty(err.message);return}
-  const ys=years();Object.assign(U,{year:ys[0],month:0,cat:null,q:"",ty:"all",sort:"date",dir:-1,page:0,allOut:false,allIn:false});
+  const ys=years(),cy=new Date().getFullYear();Object.assign(U,{year:ys.includes(cy)?cy:(ys.find(y=>y<=cy)||ys[0]),month:0,cat:null,q:"",ty:"all",sort:"date",dir:-1,page:0,allOut:false,allIn:false});
   const d0=DATA.minD.split("-"),d1=DATA.maxD.split("-");
   $("#fileinfo").innerHTML=`<b>${esc(name)}</b> · ${DATA.tx.length.toLocaleString("vi-VN")} giao dịch · từ ${d0[1]}/${d0[0]} đến ${d1[1]}/${d1[0]}`;
   $("#btnForget").style.display=demo?"none":"";
