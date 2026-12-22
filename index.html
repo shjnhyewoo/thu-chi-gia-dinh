@@ -44,10 +44,11 @@ input,select{font:inherit;color:inherit}
 /* month nav */
 .mnav{display:flex;align-items:center;gap:6px;padding:12px 14px;background:var(--card)}
 .mnav>button{width:34px;height:40px;font-size:22px;color:var(--muted)}
-.mnav .cur{flex:1;position:relative;background:var(--brand-soft);border-radius:8px;height:44px;display:flex;align-items:center;justify-content:center;gap:6px;font-size:17px}
+.mnav .cur{flex:1;position:relative;background:var(--brand);color:var(--on);box-shadow:0 2px 6px rgba(0,0,0,.18);border-radius:10px;height:44px;display:flex;align-items:center;justify-content:center;gap:6px;font-size:17px}
 .mnav .cur b{font-size:19px}
-.mnav .cur small{color:var(--muted);font-size:14px}
-.mnav .cur .cal-ic{position:absolute;right:12px;color:var(--brand);font-size:16px}
+.mnav .cur small{color:var(--on);opacity:.85;font-size:14px}
+.mnav .cur.ylw{background:#ffc928;color:#3b2a00}.mnav .cur.ylw small{color:#3b2a00;opacity:.75}.mnav .cur.ylw .cal-ic{color:#3b2a00}
+.mnav .cur .cal-ic{position:absolute;right:12px;color:var(--on);font-size:16px}
 .mnav .cur input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
 /* form rows */
 .form{background:var(--card)}
@@ -358,10 +359,11 @@ const THEMES=[["Cam","#e8822e"],["Xanh ngọc","#0f8f80"],["Xanh dương","#2f7e
   ["Nâu","#8d6244"],["San hô","#f06b5b"],["Xanh mint","#2bb38a"],["Chàm","#4a55c2"],["Xám xanh","#5b7083"],["Đen than","#3b3b3b"]];
 const PALETTE=["#e8822e","#3d8fd1","#4caf50","#d9487a","#8e6bd9","#f2b632","#26a69a","#ef5350","#7b8794","#a1887f","#5c6bc0","#9ccc65","#ff8a65","#4dd0e1"];
 const EMOJIS="🍚🍜☕🧺🛒👕👟💄🥂🎬🎮✈️💊🏥📚🎓💡💧🔥🛵🚗⛽📱💻🏠🔧🎁💳🐶👶🧸💼💰🎉📈🧧🪙🏪💵📦❤️".match(/\p{Extended_Pictographic}️?/gu);
-const DEFSET={continuous:true,calAmt:"both",weekStart:1,chartOrder:"amount",startTab:"input",defType:"out",showOpening:true,appearance:"system",zeroDay:"out"};
+const DEFSET={continuous:true,calAmt:"both",weekStart:1,chartOrder:"amount",startTab:"input",defType:"out",showOpening:true,appearance:"system",zeroDay:"out",monthBar:"theme"};
 const OPTS={
   calAmt:["Số tiền trên Lịch",[["both","Thu nhập và Chi phí"],["out","Chỉ chi phí"],["in","Chỉ thu nhập"],["net","Chênh lệch thu chi"]]],
   zeroDay:["Ngày không phát sinh giao dịch",[["out","Hiện số 0 ở dòng chi tiêu"],["in","Hiện số 0 ở dòng thu nhập"],["none","Không hiện số 0"]]],
+  monthBar:["Màu thanh chọn tháng",[["theme","Theo màu chủ đề"],["yellow","Vàng nổi bật"]]],
   weekStart:["Thứ bắt đầu của lịch",[["1","Thứ hai"],["0","Chủ nhật"]]],
   chartOrder:["Thứ tự hiển thị của đồ thị",[["amount","Thứ tự tiền"],["cat","Thứ tự danh mục"]]],
   startTab:["Tab sẽ mở khi khởi động",[["input","Nhập vào"],["cal","Lịch"],["report","Báo cáo"]]],
@@ -502,7 +504,7 @@ function monthNav(){
   const yearMode=ui.tab==="report"&&ui.rMode==="year";
   const label=yearMode?`<b>${y}</b><small>(01/01 - 31/12)</small>`:`<b>${pad(m)}/${y}</b><small>(01/${pad(m)} - ${daysIn(y,m)}/${pad(m)})</small>`;
   return `<div class="mnav"><button data-act="mprev" aria-label="Trước">‹</button>
-    <div class="cur">${label}<span class="cal-ic">📅</span><input type="month" data-act="mpick" value="${ui.month}" aria-label="Chọn tháng"></div>
+    <div class="cur${state.set.monthBar==="yellow"?" ylw":""}">${label}<span class="cal-ic">📅</span><input type="month" data-act="mpick" value="${ui.month}" aria-label="Chọn tháng"></div>
     <button data-act="mnext" aria-label="Sau">›</button></div>`}
 function yearNav(){return `<div class="mnav"><button data-act="yprev" aria-label="Năm trước">‹</button>
   <div class="cur"><b>${ui.year}</b><small>(01/01 - 31/12)</small></div><button data-act="ynext" aria-label="Năm sau">›</button></div>`}
@@ -749,6 +751,7 @@ function settingsBody(){const s=state.set;
   ${T("⌨️","Chế độ hỗ trợ nhập liên tục","continuous")}
   ${R("🔒","Khoá ứng dụng",window.lockLabel?lockLabel():"","lock-menu")}
   ${R("📅","Số tiền trên Lịch",optLabel("calAmt"),"set-opt","calAmt")}
+  ${R("🟨","Màu thanh chọn tháng",optLabel("monthBar"),"set-opt","monthBar")}
   ${R("0️⃣","Ngày không phát sinh",optLabel("zeroDay"),"set-opt","zeroDay")}
   ${R("🗓️","Thứ bắt đầu của lịch",optLabel("weekStart"),"set-opt","weekStart")}
   ${R("🥧","Thứ tự hiển thị của đồ thị",optLabel("chartOrder"),"set-opt","chartOrder")}
