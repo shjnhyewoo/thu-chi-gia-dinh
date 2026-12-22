@@ -311,14 +311,16 @@ html.dark .nav{border-top:1px solid var(--line)}.gone{display:none!important}
 html.dark .swdel,html.dark .swr{background:#c93636}
 /* khoá ứng dụng bằng mã PIN / sinh trắc học */
 /* bàn phím số nhỏ gọn trong app (thay bàn phím hệ thống choán nửa màn hình) */
-#npad{display:none;position:fixed;left:50%;transform:translateX(-50%);bottom:0;width:100%;max-width:560px;z-index:40;background:var(--card);border-top:1px solid var(--line);padding:6px 8px calc(6px + env(safe-area-inset-bottom));grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(4,38px);gap:5px;box-sizing:border-box;user-select:none;-webkit-user-select:none}
+#npad{display:none;position:fixed;left:50%;transform:translateX(-50%);bottom:0;width:100%;max-width:560px;z-index:40;background:var(--card);border-top:1px solid var(--line);padding:5px 8px calc(30px + env(safe-area-inset-bottom));grid-template-columns:repeat(4,1fr);grid-template-rows:16px repeat(4,var(--npad-row,34px));gap:4px;box-sizing:border-box;user-select:none;-webkit-user-select:none}
 html.npad-on #npad{display:grid}
 html.npad-on .nav{display:none}
 html.npad-on #v-input{padding-bottom:calc(var(--npad-h,200px) + 70px)}
 html.npad-on #v-input .submit:not(.ghost):not(.del){position:static;box-shadow:none}
-#npad button{border:0;border-radius:9px;background:var(--alt);color:var(--text);font-size:20px;font-weight:600;font-family:inherit;box-shadow:0 1px 2px rgba(0,0,0,.12)}
+#npad button{border:0;border-radius:9px;background:var(--alt);color:var(--text);font-size:19px;font-weight:600;font-family:inherit;box-shadow:0 1px 2px rgba(0,0,0,.12);padding:0}
 #npad button:active{background:var(--brand-soft)}
-#npad .z{grid-column:1/4}#npad .ok{grid-row:3/5;grid-column:4;background:var(--brand);color:var(--on);font-size:16px}
+#npad .grip{grid-column:1/5;touch-action:none;display:flex;align-items:center;justify-content:center;cursor:ns-resize}
+#npad .grip i{display:block;width:56px;height:5px;border-radius:3px;background:var(--muted);opacity:.7}
+#npad .z{grid-column:1/4}#npad .ok{grid-row:4/6;grid-column:4;background:var(--brand);color:var(--on);font-size:16px}
 #npad .fn{background:var(--brand-soft);color:var(--ink);font-size:16px}
 #lock{display:none;position:fixed;inset:0;z-index:10000;background:var(--bg);color:var(--text);flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:20px;user-select:none;-webkit-user-select:none}
 html.locked #lock,html.lkopen #lock{display:flex}
@@ -1568,7 +1570,7 @@ wxLoad();
 (function(){
   const H=document.documentElement;let pad=null;
   function build(){pad=document.createElement("div");pad.id="npad";
-    pad.innerHTML=[1,2,3].map(n=>`<button data-n="${n}">${n}</button>`).join("")+`<button class="fn" data-n="del" aria-label="Xóa">⌫</button>`
+    pad.innerHTML=`<div class="grip" aria-label="Kéo để chỉnh cỡ bàn phím"><i></i></div>`+[1,2,3].map(n=>`<button data-n="${n}">${n}</button>`).join("")+`<button class="fn" data-n="del" aria-label="Xóa">⌫</button>`
       +[4,5,6].map(n=>`<button data-n="${n}">${n}</button>`).join("")+`<button class="fn" data-n="000">000</button>`
       +[7,8,9].map(n=>`<button data-n="${n}">${n}</button>`).join("")+`<button class="ok" data-n="ok">Xong</button>`
       +`<button class="z" data-n="0">0</button>`;
@@ -1578,7 +1580,14 @@ wxLoad();
       let d=a.value.replace(/\D/g,"");
       if(k==="del")d=d.slice(0,-1);else d+=k;
       d=d.replace(/^0+/,"").slice(0,12);a.value=d?(+d).toLocaleString("vi-VN"):""});
-    document.body.appendChild(pad);H.style.setProperty("--npad-h","200px")}
+    const clamp=v=>Math.max(24,Math.min(70,v));
+    const setRow=r=>{r=clamp(r);H.style.setProperty("--npad-row",r+"px");H.style.setProperty("--npad-h",(4*r+80)+"px");return r};
+    pad._set=setRow;setRow(Number(state.set.padRow)||34);
+    const g=pad.querySelector(".grip");let y0=0,r0=0,drag=false;
+    g.addEventListener("pointerdown",e=>{drag=true;y0=e.clientY;r0=Number(state.set.padRow)||34;g.setPointerCapture(e.pointerId)});
+    g.addEventListener("pointermove",e=>{if(!drag)return;state.set.padRow=setRow(r0+(y0-e.clientY)/4)});
+    const end=()=>{if(drag){drag=false;save()}};g.addEventListener("pointerup",end);g.addEventListener("pointercancel",end);
+    document.body.appendChild(pad)}
   const show=()=>{if(!pad)build();H.classList.add("npad-on")};
   const hide=()=>H.classList.remove("npad-on");
   document.addEventListener("focusin",e=>{if(e.target&&e.target.id==="f-amt")show();else if(!(e.target&&e.target.closest&&e.target.closest("#npad")))hide()});
