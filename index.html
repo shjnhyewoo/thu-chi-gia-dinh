@@ -389,10 +389,18 @@ const mkCats=()=>({out:DEFAULT_CATS.out.map(([id,e,n])=>({id,e,n})),in:DEFAULT_C
 const freshState=(theme=0)=>({tx:[],budgets:{},members:["Bố","Mẹ","Chung"],theme,cats:mkCats(),opening:0,fixed:[],set:{...DEFSET}});
 let state=freshState();
 try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&Array.isArray(s.tx))state={...state,...s}}catch(e){}
+// Một lần duy nhất: gán icon riêng, sát nghĩa cho từng danh mục (chỉ đổi hình, giữ nguyên mã/tên/giao dịch). Sau đó tự đổi tay thoải mái.
+const ICON_V2=[["shopee","🛍️"],["dien nuoc","💡"],["khac","🏷️"],["di lai","⛽"],["dong ho","🤝"],["tra gop","🧮"],["bo me","👨‍👩‍👧"],["foodfee","🍜"],["my home","🏢"],["hieu hi","💐"],["le tet","🧧"],["future","🔮","out"],["future","🌠","in"],["giai tri","🎮"],["suc khoe","💊"],["cat toc","💈"],["lai bank","📈"],["quy khoa","🎓"],["du lich","✈️"],["vay","📒"],["cuoi","🎊","in"],["wedding","💍"],["wife","👩"],["baby","👶"],["tiet kiem","🐷"],["hsbc","🏦"],["clash","🏰"],["an uong","🍚"],["quan ao","👕"],["giao luu","🥂"],["learning","📚"],["tien nha","🏠"],["luong","💰"],["phu cap","🎫"],["thuong","🏆"],["thu nhap phu","🧩"],["hoan tien","↩️"]];
+function iconsV2(){
+  if(!state.cats||state.set.iconV2)return;
+  for(const t of["out","in"])for(const c of state.cats[t]){const n=String(c.n||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/đ/g,"d").replace(/Đ/g,"D").toLowerCase();const r=ICON_V2.find(([k,,ty])=>n.includes(k)&&(!ty||ty===t));if(r)c.e=r[1]}
+  state.set.iconV2=true;
+}
 function normalize(){
   state.set={...DEFSET,...(state.set||{})};
   if(!["input","cal","report","more"].includes(state.set.startTab))state.set.startTab="input";
   if(!state.cats||!Array.isArray(state.cats.out)||!Array.isArray(state.cats.in))state.cats=mkCats();
+  iconsV2();
   state.opening=Number(state.opening)||0;
   if(!Array.isArray(state.fixed))state.fixed=[];
   for(const f of state.fixed){f.end=/^\d{4}-\d{2}-\d{2}$/.test(f.end||"")?f.end:"";f.off=[1,2].includes(+f.off)?+f.off:0}
