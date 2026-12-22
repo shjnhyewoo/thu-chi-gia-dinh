@@ -63,6 +63,9 @@ input,select{font:inherit;color:inherit}
 .date-pill .dtxt span:first-child{overflow:hidden;text-overflow:ellipsis}
 .date-pill input{position:absolute;inset:0;opacity:0;width:100%;cursor:pointer}
 .date-pill .arrow{position:relative;z-index:1}
+.date-pill.hl{background:var(--brand);color:var(--on);font-weight:700;box-shadow:0 2px 6px rgba(0,0,0,.18)}
+.date-pill.hl .arrow{color:var(--on)}.date-pill.hl .dtxt span+span{color:var(--on)!important}
+.date-pill.hl.ylw{background:#ffc928;color:#3b2a00}.date-pill.hl.ylw .arrow,.date-pill.hl.ylw .dtxt span+span{color:#3b2a00!important}
 .amt{position:relative}
 .amt .pill{padding-right:34px}
 .amt .unit{position:absolute;right:12px;top:50%;transform:translateY(-50%);pointer-events:none}
@@ -307,6 +310,16 @@ html.dark .nav{border-top:1px solid var(--line)}.gone{display:none!important}
 .swdel{position:absolute;right:0;top:0;bottom:0;width:92px;background:var(--danger);color:#fff;font-size:16px;font-weight:700}
 html.dark .swdel,html.dark .swr{background:#c93636}
 /* khoá ứng dụng bằng mã PIN / sinh trắc học */
+/* bàn phím số nhỏ gọn trong app (thay bàn phím hệ thống choán nửa màn hình) */
+#npad{display:none;position:fixed;left:50%;transform:translateX(-50%);bottom:0;width:100%;max-width:560px;z-index:40;background:var(--card);border-top:1px solid var(--line);padding:6px 8px calc(6px + env(safe-area-inset-bottom));grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(4,38px);gap:5px;box-sizing:border-box;user-select:none;-webkit-user-select:none}
+html.npad-on #npad{display:grid}
+html.npad-on .nav{display:none}
+html.npad-on #v-input{padding-bottom:calc(var(--npad-h,200px) + 70px)}
+html.npad-on #v-input .submit:not(.ghost):not(.del){position:static;box-shadow:none}
+#npad button{border:0;border-radius:9px;background:var(--alt);color:var(--text);font-size:20px;font-weight:600;font-family:inherit;box-shadow:0 1px 2px rgba(0,0,0,.12)}
+#npad button:active{background:var(--brand-soft)}
+#npad .z{grid-column:1/4}#npad .ok{grid-row:3/5;grid-column:4;background:var(--brand);color:var(--on);font-size:16px}
+#npad .fn{background:var(--brand-soft);color:var(--ink);font-size:16px}
 #lock{display:none;position:fixed;inset:0;z-index:10000;background:var(--bg);color:var(--text);flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:20px;user-select:none;-webkit-user-select:none}
 html.locked #lock,html.lkopen #lock{display:flex}
 html.locked body>*:not(#lock){visibility:hidden}
@@ -363,7 +376,7 @@ const DEFSET={continuous:true,calAmt:"both",weekStart:1,chartOrder:"amount",star
 const OPTS={
   calAmt:["Số tiền trên Lịch",[["both","Thu nhập và Chi phí"],["out","Chỉ chi phí"],["in","Chỉ thu nhập"],["net","Chênh lệch thu chi"]]],
   zeroDay:["Ngày không phát sinh giao dịch",[["out","Hiện số 0 ở dòng chi tiêu"],["in","Hiện số 0 ở dòng thu nhập"],["none","Không hiện số 0"]]],
-  monthBar:["Màu thanh chọn tháng",[["theme","Theo màu chủ đề"],["yellow","Vàng nổi bật"]]],
+  monthBar:["Màu thanh tháng / ngày nổi bật",[["theme","Theo màu chủ đề"],["yellow","Vàng nổi bật"]]],
   weekStart:["Thứ bắt đầu của lịch",[["1","Thứ hai"],["0","Chủ nhật"]]],
   chartOrder:["Thứ tự hiển thị của đồ thị",[["amount","Thứ tự tiền"],["cat","Thứ tự danh mục"]]],
   startTab:["Tab sẽ mở khi khởi động",[["input","Nhập vào"],["cal","Lịch"],["report","Báo cáo"]]],
@@ -553,11 +566,11 @@ function renderInput(){
   ${ed?`<div class="editing-bar">Đang sửa khoản ${ed.type==="out"?"chi":"thu"} ngày ${dm(ed.date)}</div>`:""}
   <div class="form">
     <div class="frow"><label>Ngày</label>
-      <div class="grow pill date-pill"><button class="arrow" data-act="dprev" aria-label="Hôm trước">‹</button><span class="dtxt"><span>${dmy(ui.date)}</span><span style="color:var(--brand)">📅</span></span><input type="date" id="f-date" value="${ui.date}" aria-label="Chọn ngày"><button class="arrow" data-act="dnext" aria-label="Hôm sau">›</button></div></div>
+      <div class="grow pill date-pill hl${state.set.monthBar==="yellow"?" ylw":""}"><button class="arrow" data-act="dprev" aria-label="Hôm trước">‹</button><span class="dtxt"><span>${dmy(ui.date)}</span><span style="color:var(--brand)">📅</span></span><input type="date" id="f-date" value="${ui.date}" aria-label="Chọn ngày"><button class="arrow" data-act="dnext" aria-label="Hôm sau">›</button></div></div>
     <div class="frow note-row ${noteIsOpen()?"open":""}"><label for="f-note" data-act="note-toggle">Ghi chú</label>
       <div class="grow"><button class="pill nbar" data-act="note-toggle" aria-label="Mở ô ghi chú"><span class="nprev">Thêm ghi chú</span><span class="chev">›</span></button>
         <div class="nopen"><input class="pill" id="f-note" placeholder="Thêm ghi chú" maxlength="80"><button class="nclose" data-act="note-toggle" aria-label="Thu gọn ghi chú">⌃</button></div></div></div>
-    <div class="frow ${hid?"gone":""}"><label for="f-amt">${type==="out"?"Tiền chi":"Tiền thu"}</label><div class="grow amt"><input class="pill big" id="f-amt" inputmode="numeric" placeholder="0" autocomplete="off"><span class="unit">₫</span></div></div>
+    <div class="frow ${hid?"gone":""}"><label for="f-amt">${type==="out"?"Tiền chi":"Tiền thu"}</label><div class="grow amt"><input class="pill big" id="f-amt" inputmode="none" placeholder="0" autocomplete="off"><span class="unit">₫</span></div></div>
   </div>
   <div class="sec-title">Danh mục</div>
   <div class="cgrid">${cats.map(c=>`<button class="ctile ${!hid&&ui.catSel[type]===c.id?"on":""}" data-act="cat" data-v="${c.id}"><span class="e">${c.e}</span><span class="n">${esc(c.n)}</span></button>`).join("")}
@@ -751,7 +764,7 @@ function settingsBody(){const s=state.set;
   ${T("⌨️","Chế độ hỗ trợ nhập liên tục","continuous")}
   ${R("🔒","Khoá ứng dụng",window.lockLabel?lockLabel():"","lock-menu")}
   ${R("📅","Số tiền trên Lịch",optLabel("calAmt"),"set-opt","calAmt")}
-  ${R("🟨","Màu thanh chọn tháng",optLabel("monthBar"),"set-opt","monthBar")}
+  ${R("🟨","Màu thanh tháng / ngày nổi bật",optLabel("monthBar"),"set-opt","monthBar")}
   ${R("0️⃣","Ngày không phát sinh",optLabel("zeroDay"),"set-opt","zeroDay")}
   ${R("🗓️","Thứ bắt đầu của lịch",optLabel("weekStart"),"set-opt","weekStart")}
   ${R("🥧","Thứ tự hiển thị của đồ thị",optLabel("chartOrder"),"set-opt","chartOrder")}
@@ -1541,6 +1554,27 @@ wxLoad();
       else if(v==="bio"){persist({...cfg,bio:!cfg.bio});refresh();toast(cfg.bio?"Đã bật mở khoá bằng vân tay / khuôn mặt":"Đã tắt mở khoá bằng vân tay / khuôn mặt")}
       else{persist(null);refresh();toast("Đã tắt khoá ứng dụng")}}}))};
   if(cfg)lockNow();else H.classList.remove("locked");
+})();/* ============ bàn phím số nhỏ cho ô Tiền chi / Tiền thu: chỉ cao khoảng 200px, vẫn thấy các danh mục ============ */
+(function(){
+  const H=document.documentElement;let pad=null;
+  function build(){pad=document.createElement("div");pad.id="npad";
+    pad.innerHTML=[1,2,3].map(n=>`<button data-n="${n}">${n}</button>`).join("")+`<button class="fn" data-n="del" aria-label="Xóa">⌫</button>`
+      +[4,5,6].map(n=>`<button data-n="${n}">${n}</button>`).join("")+`<button class="fn" data-n="000">000</button>`
+      +[7,8,9].map(n=>`<button data-n="${n}">${n}</button>`).join("")+`<button class="ok" data-n="ok">Xong</button>`
+      +`<button class="z" data-n="0">0</button>`;
+    pad.addEventListener("pointerdown",e=>e.preventDefault());      // giữ con trỏ trong ô số tiền, không làm mất focus
+    pad.addEventListener("click",e=>{const b=e.target.closest("[data-n]");if(!b)return;const a=document.getElementById("f-amt");if(!a)return;const k=b.dataset.n;
+      if(k==="ok"){a.blur();return}
+      let d=a.value.replace(/\D/g,"");
+      if(k==="del")d=d.slice(0,-1);else d+=k;
+      d=d.replace(/^0+/,"").slice(0,12);a.value=d?(+d).toLocaleString("vi-VN"):""});
+    document.body.appendChild(pad);H.style.setProperty("--npad-h","200px")}
+  const show=()=>{if(!pad)build();H.classList.add("npad-on")};
+  const hide=()=>H.classList.remove("npad-on");
+  document.addEventListener("focusin",e=>{if(e.target&&e.target.id==="f-amt")show();else if(!(e.target&&e.target.closest&&e.target.closest("#npad")))hide()});
+  document.addEventListener("focusout",()=>setTimeout(()=>{const a=document.activeElement;if(!a||a.id!=="f-amt")hide()},0));
+  const prev=window.onAndroidBack;
+  window.onAndroidBack=()=>{if(H.classList.contains("npad-on")){const a=document.activeElement;a&&a.blur&&a.blur();hide();return true}return prev?prev():false};
 })();</script>
 </body>
 </html>
