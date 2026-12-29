@@ -537,14 +537,14 @@ function typeTabs(act,cur){return `<div class="tabs sub"><button data-act="${act
 function txRow(t){const c=cat(t.cat);const sub=[t.fixed?"🔁 Định kỳ":"",t.note].filter(Boolean).map(esc).join(" · ");
   return `<div class="swr"><button class="swdel" data-act="tx-del" data-v="${t.id}" aria-label="Xóa khoản này">Xóa 🗑</button><button class="txi" data-act="edit" data-id="${t.id}" data-v="${t.id}"><span class="e">${c.e}</span>
     <span class="mid"><div class="t">${esc(c.n)}</div>${sub?`<div class="s">${sub}</div>`:""}</span>
-    <span class="a ${t.type}">${t.type==="out"?"-":""}${money(t.amount)}</span></button></div>`}
+    <span class="a ${t.type}">${money(t.amount)}</span></button></div>`}
 function grouped(list){
   if(!list.length)return `<div class="empty">Chưa có giao dịch nào</div>`;
   const by={};for(const t of list)(by[t.date]=by[t.date]||[]).push(t);
   return Object.keys(by).sort().reverse().map(d=>{const{i,o}=totals(by[d]);const net=i-o;
     return `<div class="dayh"><span>${dm(d)}</span><span class="${net<0?"out":""}">${money(net)}</span></div>`+by[d].sort((a,b)=>b.id-a.id).map(txRow).join("")}).join("")}
 function sumCard(i,o,open,close){const net=i-o;
-  return `<div class="rcard"><div class="two"><div><div class="l">Chi tiêu</div><div class="v out">${o?"-":""}${money(o)}</div></div><div><div class="l">Thu nhập</div><div class="v in">${i?"+":""}${money(i)}</div></div></div>
+  return `<div class="rcard"><div class="two"><div><div class="l">Chi tiêu</div><div class="v out">${money(o)}</div></div><div><div class="l">Thu nhập</div><div class="v in">${i?"+":""}${money(i)}</div></div></div>
     <div class="net">Thu chi<b class="${net<0?"out":""}">${net>0?"+":""}${money(net)}</b></div>
     ${state.set.showOpening?`<div class="two bal"><div><div class="l">Số dư đầu kỳ</div><div class="v">${money(open)}</div></div><div><div class="l">Số dư cuối kỳ</div><div class="v ${close<0?"out":""}">${money(close)}</div></div></div>`:""}</div>`}
 function avgCard(n,avg,label){
@@ -973,7 +973,7 @@ function cdBody(){
     const l=state.tx.filter(t=>t.cat===id&&t.type===type&&t.date.startsWith(sel)).sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id);
     const by={};for(const t of l)(by[t.date]=by[t.date]||[]).push(t);
     list=l.length?Object.keys(by).sort().reverse().map(d=>{const s=by[d].reduce((a,t)=>a+t.amount,0);
-      return `<div class="dayh"><span>${dm(d)}</span><span class="${type==="out"?"out":"in"}">${type==="out"?"-":""}${money(s)}</span></div>`+by[d].map(t=>`<button class="txi" data-act="edit" data-v="${t.id}"><span class="e">${c.e}</span><span class="mid"><div class="t">${esc(c.n)}${t.note?` <span class="nt">${esc(t.note)}</span>`:""}</div></span><span class="a">${money(t.amount)}</span></button>`).join("")}).join(""):`<div class="empty">Không có giao dịch trong tháng này</div>`}
+      return `<div class="dayh"><span>${dm(d)}</span><span class="${type==="out"?"out":"in"}">${money(s)}</span></div>`+by[d].map(t=>`<button class="txi" data-act="edit" data-v="${t.id}"><span class="e">${c.e}</span><span class="mid"><div class="t">${esc(c.n)}${t.note?` <span class="nt">${esc(t.note)}</span>`:""}</div></span><span class="a">${money(t.amount)}</span></button>`).join("")}).join(""):`<div class="empty">Không có giao dịch trong tháng này</div>`}
   else{
     const mxr=Math.max(1,...vals),row=(k,i)=>{const v=vals[i];
       return `<div class="cm ${v?"":"zero"}"><button class="cmb" ${v?`data-act="cd-x" data-v="${k}"`:"disabled"}><span class="n">${k.length===4?"Năm "+k:"Tháng "+(+k.slice(5))}</span><span class="bar"><i class="${type}" style="width:${v?Math.max(3,v/mxr*100):0}%"></i></span><span class="v">${v?mnum(v)+"₫":"0"}</span></button>
