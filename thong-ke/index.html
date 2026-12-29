@@ -448,7 +448,7 @@ function rTx(){
   $("#txSub").innerHTML=`${perLabel2()} · <b>${L.length.toLocaleString("vi-VN")}</b> giao dịch · Thu <b style="color:var(--in)">${fmt(ti)}</b> · Chi <b style="color:var(--out)">${fmt(to)}</b>`;
   const rows=L.slice(U.page*PS,U.page*PS+PS);
   $("#txList").innerHTML=`<table class="tx"><tr><th data-act="sort" data-v="date">Ngày${arrow("date")}</th><th data-act="sort" data-v="cat">Danh mục${arrow("cat")}</th><th>Ghi chú</th><th class="r" data-act="sort" data-v="amount">Số tiền${arrow("amount")}</th></tr>`+
-    (rows.map(t=>`<tr><td>${dmy(t.y,t.m,t.d)}</td><td><span class="dot" style="background:${t.color};display:inline-block;margin-right:6px"></span>${t.emoji} ${esc(t.cat)}</td><td>${esc(t.note)}</td><td class="r"><b style="color:${t.type==="in"?"var(--in)":"var(--out)"}">${t.type==="in"?"+":"−"}${fmt(t.amount)}</b></td></tr>`).join("")||`<tr><td colspan="4" style="color:var(--mute);padding:20px">Không có giao dịch nào khớp.</td></tr>`)+`</table>`+
+    (rows.map(t=>`<tr><td>${dmy(t.y,t.m,t.d)}</td><td><span class="dot" style="background:${t.color};display:inline-block;margin-right:6px"></span>${t.emoji} ${esc(t.cat)}</td><td>${esc(t.note)}</td><td class="r"><b style="color:${t.type==="in"?"var(--in)":"var(--out)"}">${t.type==="in"?"+":""}${fmt(t.amount)}</b></td></tr>`).join("")||`<tr><td colspan="4" style="color:var(--mute);padding:20px">Không có giao dịch nào khớp.</td></tr>`)+`</table>`+
     `<div class="pager"><span>Trang ${U.page+1} / ${pages}</span><span><button class="btn" data-act="page" data-v="-1" ${U.page===0?"disabled":""}>‹ Trước</button> <button class="btn" data-act="page" data-v="1" ${U.page>=pages-1?"disabled":""}>Sau ›</button></span></div>`;
 }
 
