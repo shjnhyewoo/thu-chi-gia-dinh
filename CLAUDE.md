@@ -1,4 +1,4 @@
-# T-C- TonTon (Thu Chi Gia Đình) — ghi nhớ dự án cho Claude
+# TonTon (Thu Chi Gia Đình) — ghi nhớ dự án cho Claude
 
 Đọc file này đầu tiên ở bất kỳ máy / phiên làm việc nào. Mọi thứ cần thiết để làm tiếp đều nằm trong kho này; không cần hỏi lại người dùng những điều đã ghi ở đây.
 

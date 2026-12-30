@@ -127,7 +127,7 @@ public class MainActivity extends Activity {
         try {
             final java.util.concurrent.Executor ex = getMainExecutor();
             android.hardware.biometrics.BiometricPrompt prompt = new android.hardware.biometrics.BiometricPrompt.Builder(this)
-                    .setTitle("Mở khoá T-C- TonTon")
+                    .setTitle("Mở khoá TonTon")
                     .setNegativeButton("Dùng mã PIN", ex, (d, w) -> bioResult(false))
                     .build();
             prompt.authenticate(new android.os.CancellationSignal(), ex,

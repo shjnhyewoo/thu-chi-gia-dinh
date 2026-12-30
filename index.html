@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
 <meta name="theme-color" content="#ffffff">
-<title>T-C- TonTon</title>
+<title>TonTon</title>
 <style>
 :root{
   --brand:#e8822e;--brand-soft:#fdf1e4;--bg:#f2f2f2;--card:#fff;--text:#2b2b2b;--muted:#7a7a7a;--alt:#f7f7f7;--dayh:#ececec;--ink:#8a4a12;--on:#fff;--line:#e6e6e6;
@@ -714,7 +714,7 @@ function renderMore(){
   ${R("📥","Khôi phục / nhập từ file CSV","","import")}
   <div class="menu-gap"></div>
   ${hasApp?R("⬆️","Cập nhật ứng dụng",ui.updNew?`<b style="color:var(--brand)">Có bản mới ${esc(ui.updNew)}</b>`:"Phiên bản "+esc(appVer()),"upd")+`<div class="menu-gap"></div>`:""}
-  <div class="foot-note">T-C- TonTon · Dữ liệu chỉ lưu trên thiết bị này, app chỉ dùng mạng khi kiểm tra cập nhật.<br>Nên sao lưu CSV định kỳ mỗi tháng.</div>
+  <div class="foot-note">TonTon · Dữ liệu chỉ lưu trên thiết bị này, app chỉ dùng mạng khi kiểm tra cập nhật.<br>Nên sao lưu CSV định kỳ mỗi tháng.</div>
   <input type="file" id="importFile" accept=".csv,.json,text/csv,application/json,text/plain" hidden>`;
   $("#importFile").addEventListener("change",async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;
     try{importText(await f.text())}catch(err){toast("Không đọc được file")}});
@@ -1519,7 +1519,7 @@ wxLoad();
   const persist=c=>{cfg=c;try{c?localStorage.setItem(KEY,JSON.stringify(c)):localStorage.removeItem(KEY)}catch(e){}};
   let mode=null,buf="",tmp="",cb=null,ttl="",fails=0,until=0,msgT=0,really=false,hiddenAt=0,bioBusy=false,el=null;
   function build(){el=document.createElement("div");el.id="lock";
-    el.innerHTML=`<div class="lkt">🔒 T-C- TonTon</div><div class="lkm" id="lkm"></div><div class="lkd" id="lkd"></div>
+    el.innerHTML=`<div class="lkt">🔒 TonTon</div><div class="lkm" id="lkm"></div><div class="lkd" id="lkd"></div>
     <div class="lkp">${[1,2,3,4,5,6,7,8,9].map(n=>`<button data-k="${n}">${n}</button>`).join("")}<button class="fn" data-k="fn"></button><button data-k="0">0</button><button class="fn" data-k="del">⌫</button></div>
     <button class="lkok" id="lkok" data-k="ok" hidden>Tiếp tục</button>`;
     el.addEventListener("click",e=>{const b=e.target.closest("[data-k]");if(!b)return;const k=b.dataset.k;
