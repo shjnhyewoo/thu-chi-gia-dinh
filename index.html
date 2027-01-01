@@ -140,6 +140,9 @@ input,select{font:inherit;color:inherit}
 .ybars .c{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:3px;min-width:0}
 .ybars .b{border-radius:3px 3px 0 0;min-height:1px}
 .ybars .m{font-size:10px;color:var(--muted)}
+.yb2{background:var(--card);padding:16px 12px 10px 50px}.ybp{position:relative;height:130px}.ybp .cdg span{font-size:10.5px}
+.ybc{position:absolute;inset:0;display:flex;gap:4px}.ybc .c{flex:1;display:flex;gap:2px;align-items:flex-end;justify-content:center;min-width:0}.ybc .b{width:35%;border-radius:3px 3px 0 0;min-height:1px}
+.ybx{display:flex;gap:4px;margin-top:4px}.ybx span{flex:1;text-align:center;font-size:10px;color:var(--muted)}
 .tblwrap{overflow-x:auto;background:var(--card)}
 .tbl{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
 .tbl th,.tbl td{padding:10px 6px;text-align:right;border-bottom:1px solid var(--line);font-size:13px;white-space:nowrap}
@@ -564,8 +567,9 @@ function catBlock(list,type,prefix,avgN){
   const items=catItems(list,type),total=items.reduce((s,i)=>s+i.v,0);
   return `<div class="donut-wrap">${donut(items,total,type)}</div>
   <div class="legend">${items.length?items.map(it=>`<button class="lrow" data-act="cat-detail" data-v="${it.id}" data-p="${prefix}" data-t="${type}"><span class="dot" style="background:${it.color}"></span><span class="e">${it.c.e}</span><span class="n">${esc(it.c.n)}${avgN?`<small>TB ${money(it.v/avgN)}/tháng</small>`:""}</span><span class="a">${money(it.v)}</span><span class="p">${(it.v/total*100).toFixed(1).replace(".",",")}%</span><span class="chev">›</span></button>`).join(""):`<div class="empty">Chưa có ${type==="out"?"khoản chi":"khoản thu"} nào</div>`}</div>`}
-function monthBars(ms){const mx=Math.max(1,...ms.flatMap(t=>[t.i,t.o]));
-  return `<div class="ybars">${ms.map((t,k)=>`<div class="c" title="T${k+1}: thu ${money(t.i)}, chi ${money(t.o)}"><div style="display:flex;gap:2px;align-items:flex-end;height:100%;width:100%;justify-content:center"><div class="b" style="background:var(--in);height:${t.i/mx*100}%;width:35%"></div><div class="b" style="background:var(--out);height:${t.o/mx*100}%;width:35%"></div></div><span class="m">T${k+1}</span></div>`).join("")}</div>`}
+function monthBars(ms){const mx=Math.max(1,...ms.flatMap(t=>[t.i,t.o])),e=Math.pow(10,Math.floor(Math.log10(mx/3))),r=mx/3/e,step=([1,2,2.5,3,4,5,6,8,10].find(x=>x>=r-1e-9)||10)*e,top=step*3;
+  const grid=[0,1,2,3].map(k=>`<div class="cdg" style="bottom:${k/3*100}%"><span>${k?shortMoney(step*k):"0"}</span></div>`).join("");
+  return `<div class="yb2"><div class="ybp">${grid}<div class="ybc">${ms.map((t,k)=>`<div class="c" title="T${k+1}: thu ${money(t.i)}, chi ${money(t.o)}"><div class="b" style="background:var(--in);height:${t.i/top*100}%"></div><div class="b" style="background:var(--out);height:${t.o/top*100}%"></div></div>`).join("")}</div></div><div class="ybx">${ms.map((_,k)=>`<span>T${k+1}</span>`).join("")}</div></div>`}
 
 /* ============ 1. Nhập vào ============ */
 function renderInput(){
