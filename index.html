@@ -124,6 +124,8 @@ input,select{font:inherit;color:inherit}
 .rcard .two.bal .v{font-size:16px}
 .rcard .l{font-size:16px} .rcard .v{font-size:19px;font-weight:600;font-variant-numeric:tabular-nums}
 .rcard .net{padding:14px;text-align:center;font-size:17px}
+.dayavg.solo{margin:-6px 16px 12px;background:var(--card);border-radius:8px;box-shadow:0 1px 4px rgba(0,0,0,.08);padding:10px 16px;display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:15px}.dayavg.solo small{display:block;color:var(--muted);font-size:12px}.dayavg.solo b{font-size:18px;font-variant-numeric:tabular-nums}html.dark .dayavg.solo{box-shadow:none}
+.rcard .dayavg{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 16px;border-top:1px solid var(--line);font-size:15px}.rcard .dayavg small{display:block;color:var(--muted);font-size:12px}.rcard .dayavg b{font-size:18px;font-variant-numeric:tabular-nums}
 .rcard .net b{font-size:26px;margin-left:6px;font-variant-numeric:tabular-nums}
 .donut-wrap{background:var(--card);padding:20px 0 10px;display:flex;justify-content:center}
 .donut-wrap svg{width:240px;height:240px;max-width:70vw;max-height:70vw}
@@ -547,9 +549,13 @@ function grouped(list){
   const by={};for(const t of list)(by[t.date]=by[t.date]||[]).push(t);
   return Object.keys(by).sort().reverse().map(d=>{const{i,o}=totals(by[d]);const net=i-o;
     return `<div class="dayh"><span>${dm(d)}</span><span class="${net<0?"out":""}">${money(net)}</span></div>`+by[d].sort((a,b)=>b.id-a.id).map(txRow).join("")}).join("")}
-function sumCard(i,o,open,close){const net=i-o;
+// chi tiêu trung bình 1 ngày của một tháng: tháng đã qua chia cho số ngày của tháng, tháng đang chạy chia cho số ngày đã qua (tính cả hôm nay), tháng chưa tới: 0
+function dayAvgRow(ym,o){const[y,m]=ym.split("-").map(Number),D=new Date(y,m,0).getDate(),td=today(),cur=td.slice(0,7);
+  const n=ym<cur?D:ym===cur?+td.slice(8,10):0;
+  return `<div class="dayavg"><span>Chi tiêu trung bình 1 ngày${n&&n<D?` <small>(${n} ngày đã qua)</small>`:""}</span><b class="out">${money(n?Math.round(o/n):0)}</b></div>`}
+function sumCard(i,o,open,close,extra){const net=i-o;
   return `<div class="rcard"><div class="two"><div><div class="l">Chi tiêu</div><div class="v out">${money(o)}</div></div><div><div class="l">Thu nhập</div><div class="v in">${i?"+":""}${money(i)}</div></div></div>
-    <div class="net">Thu chi<b class="${net<0?"out":""}">${net>0?"+":""}${money(net)}</b></div>
+    <div class="net">Thu chi<b class="${net<0?"out":""}">${net>0?"+":""}${money(net)}</b></div>${extra||""}
     ${state.set.showOpening?`<div class="two bal"><div><div class="l">Số dư đầu kỳ</div><div class="v">${money(open)}</div></div><div><div class="l">Số dư cuối kỳ</div><div class="v ${close<0?"out":""}">${money(close)}</div></div></div>`:""}</div>`}
 function avgCard(n,avg,label){
   return `<div class="avg"><div class="avg-t">${label}${n?` · ${n} tháng`:""}</div><div class="sum3">
@@ -636,7 +642,7 @@ function renderCal(){
   <div class="cal" style="--af:${af}px">${order.map(w=>`<div class="wd ${w===6?"sat":w===0?"sun":""}">${WD[w]}</div>`).join("")}${cells}</div>
   <div class="sum3"><div><div class="l">Thu nhập</div><div class="v in">${money(i)}</div></div>
     <div><div class="l">Chi tiêu</div><div class="v out">${money(o)}</div></div>
-    <div><div class="l">Tổng</div><div class="v ${i-o<0?"out":"in"}">${money(i-o)}</div></div></div>
+    <div><div class="l">Tổng</div><div class="v ${i-o<0?"out":"in"}">${money(i-o)}</div></div></div>${dayAvgRow(ui.month,o).replace("class=\"dayavg\"","class=\"dayavg solo\"")}
   ${ui.selDay?`<button class="clear-filter" data-act="day" data-v="${ui.selDay}">Đang xem ngày ${dm(ui.selDay)} · Xem cả tháng ✕</button>`:""}
   ${grouped(shown)}
   ${ui.selDay?`<button class="submit" data-act="add-on-day">＋ Thêm giao dịch ngày ${dm(ui.selDay)}</button>`:""}`;
@@ -652,7 +658,7 @@ function renderReport(){
   <div class="top"><h1>Báo cáo</h1><div class="fxs"></div>${wxChip()}</div>
   <div class="tabs"><button data-act="rmode" data-v="month" class="${!year?"on":""}">Hàng tháng</button><button data-act="rmode" data-v="year" class="${year?"on":""}">Hàng năm</button></div>
   ${monthNav()}
-  ${sumCard(i,o,open,close)}
+  ${sumCard(i,o,open,close,year?"":dayAvgRow(ui.month,o))}
   ${year?monthBars(st.ms):""}
   ${typeTabs("rtype",ui.rType)}
   ${catBlock(list,ui.rType,prefix,year?st.n:0)}`;
